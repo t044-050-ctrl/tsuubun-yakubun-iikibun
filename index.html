@@ -3,10 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>通分 約分 いい気分</title>
-    <meta property="og:title" content="通分 約分 いい気分">
-    <meta property="og:description" content="【５年算数】通分と約分の計算練習アプリです。">
-    <meta property="og:type" content="website"
+  <title>通分 約分 いい気分 - 小学5年生 算数アプリ</title>
   <!-- ファビコン（タイトル左の½マーク） -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FCD34D'/%3E%3Cstop offset='100%25' stop-color='%23FB923C'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='16' fill='url(%23g)' stroke='%23FFFFFF' stroke-width='4'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-size='36' font-weight='900' fill='%23FFFFFF' text-anchor='middle'%3E%C2%BD%3C/text%3E%3C/svg%3E">
   <!-- Tailwind CSS -->
@@ -1104,6 +1101,7 @@
       userId: 'u_' + Math.random().toString(36).slice(2, 9),
       client: null,
       connected: false,
+      _bc: typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('tsubun-yaku-iikibun-v1') : null,
       _rooms: {},
       _watchers: {},
       _prefix: 'tsubun-yaku-iikibun-v1/room/',
@@ -1120,8 +1118,28 @@
           dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
         }
       },
+      _handleIncoming(id, payload) {
+        if (!payload || typeof payload !== 'object') return;
+        // ゲスト側からの部屋情報リクエストに、ホスト側が即時応答する
+        if (payload._req === 'get') {
+          if (this._rooms[id] && this._rooms[id].roomId === id && battle.role === 'host' && battle.roomId === id) {
+            this._publish(id, this._rooms[id], true);
+          }
+          return;
+        }
+        this._rooms[id] = { ...(this._rooms[id] || {}), ...payload };
+        const snap = { exists: () => true, data: () => this._rooms[id] };
+        const cbs = this._watchers[id] || [];
+        cbs.forEach(cb => cb(snap));
+      },
       init() {
         if (this.client) return;
+        if (this._bc) {
+          this._bc.onmessage = (ev) => {
+            const { id, payload } = ev.data || {};
+            if (id && payload) this._handleIncoming(id, payload);
+          };
+        }
         if (typeof mqtt === 'undefined') {
           this.setStatus('err', '通信ライブラリを読み込めませんでした');
           return;
@@ -1155,15 +1173,14 @@
           } catch (e) {
             return;
           }
-          if (!payload || typeof payload !== 'object') return;
-          this._rooms[id] = { ...(this._rooms[id] || {}), ...payload };
-          const snap = { exists: () => true, data: () => this._rooms[id] };
-          const cbs = this._watchers[id] || [];
-          cbs.forEach(cb => cb(snap));
+          this._handleIncoming(id, payload);
         });
       },
       _publish(id, data, retain = true) {
         if (!this.client) this.init();
+        if (this._bc) {
+          try { this._bc.postMessage({ id, payload: data }); } catch (e) {}
+        }
         const topic = this._prefix + id;
         const doPub = () => {
           try {
@@ -1211,8 +1228,14 @@
           if (!this._watchers[id]) this._watchers[id] = [];
           this._watchers[id].push(cb);
           try {
-            this.client.subscribe(topic, { qos: 1 });
+            this.client.subscribe(topic, { qos: 1 }, () => {
+              // 購読完了後にホストへ直接呼びかけを送信
+              this._publish(id, { _req: 'get', roomId: id }, false);
+            });
           } catch (e) {}
+          if (this._bc) {
+            try { this._bc.postMessage({ id, payload: { _req: 'get', roomId: id } }); } catch (e) {}
+          }
           setTimeout(() => {
             this._watchers[id] = (this._watchers[id] || []).filter(fn => fn !== cb);
             finish(this._rooms[id] && this._rooms[id].roomId === id ? this._rooms[id] : null);
