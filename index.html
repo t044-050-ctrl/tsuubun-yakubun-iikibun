@@ -3,10 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>通分 約分 いい気分</title>
-    <meta property="og:title" content="通分 約分 いい気分">
-    <meta property="og:description" content="【５年算数】通分と約分の計算練習アプリです。">
-    <meta property="og:type" content="website"
+  <title>通分 約分 いい気分 - 小学5年生 算数アプリ</title>
   <!-- ファビコン（タイトル左の½マーク） -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FCD34D'/%3E%3Cstop offset='100%25' stop-color='%23FB923C'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='16' fill='url(%23g)' stroke='%23FFFFFF' stroke-width='4'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-size='36' font-weight='900' fill='%23FFFFFF' text-anchor='middle'%3E%C2%BD%3C/text%3E%3C/svg%3E">
   <!-- Tailwind CSS -->
@@ -1095,23 +1092,137 @@
       $('lobby-waiting-area').classList.add('hidden');
       $('lobby-message').classList.add('hidden');
       updateLobbyModeUI();
+      if (window.NetBridge && window.NetBridge.init) window.NetBridge.init();
       showView('view-lobby');
     }
 
-    // 簡易通信ブリッジ（ローカル保存フォールバック付き）
+    // MQTT リアルタイム通信ブリッジ（4けたの合言葉でP2P対戦）
     window.NetBridge = {
       userId: 'u_' + Math.random().toString(36).slice(2, 9),
+      client: null,
+      connected: false,
       _rooms: {},
-      async setRoom(id, data) { this._rooms[id] = { ...data }; },
+      _watchers: {},
+      _prefix: 'tsubun-yaku-iikibun-v1/room/',
+      setStatus(state, text) {
+        const dot = $('net-status-dot');
+        const label = $('net-status-text');
+        if (!dot || !label) return;
+        label.textContent = text;
+        if (state === 'ok') {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        } else if (state === 'err') {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        }
+      },
+      init() {
+        if (this.client) return;
+        if (typeof mqtt === 'undefined') {
+          this.setStatus('err', '通信ライブラリを読み込めませんでした');
+          return;
+        }
+        this.setStatus('wait', '通信サーバーに接続中...');
+        const client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+          clientId: this.userId,
+          clean: true,
+          connectTimeout: 8000,
+          reconnectPeriod: 3000
+        });
+        this.client = client;
+        client.on('connect', () => {
+          this.connected = true;
+          this.setStatus('ok', '通信サーバー接続OK！対戦できます');
+        });
+        client.on('reconnect', () => {
+          this.connected = false;
+          this.setStatus('wait', '通信サーバーに再接続中...');
+        });
+        client.on('error', () => {
+          this.connected = false;
+          this.setStatus('err', '通信サーバーに接続できませんでした');
+        });
+        client.on('message', (topic, message) => {
+          if (!topic.startsWith(this._prefix)) return;
+          const id = topic.slice(this._prefix.length);
+          let payload = null;
+          try {
+            payload = JSON.parse(message.toString());
+          } catch (e) {
+            return;
+          }
+          if (!payload || typeof payload !== 'object') return;
+          this._rooms[id] = { ...(this._rooms[id] || {}), ...payload };
+          const snap = { exists: () => true, data: () => this._rooms[id] };
+          const cbs = this._watchers[id] || [];
+          cbs.forEach(cb => cb(snap));
+        });
+      },
+      _publish(id, data, retain = true) {
+        if (!this.client) this.init();
+        const topic = this._prefix + id;
+        try {
+          this.client.publish(topic, JSON.stringify(data), { qos: 0, retain });
+        } catch (e) {}
+      },
+      async setRoom(id, data) {
+        this._rooms[id] = { ...data };
+        this._publish(id, this._rooms[id], true);
+      },
       async getRoom(id) {
-        const d = this._rooms[id];
-        return { exists: () => !!d, data: () => d || {} };
+        if (!this.client) this.init();
+        const topic = this._prefix + id;
+        if (this._rooms[id] && this._rooms[id].roomId === id) {
+          const d = this._rooms[id];
+          return { exists: () => true, data: () => d };
+        }
+        return new Promise(resolve => {
+          let done = false;
+          const finish = d => {
+            if (done) return;
+            done = true;
+            if (d) {
+              resolve({ exists: () => true, data: () => d });
+            } else {
+              resolve({ exists: () => false, data: () => ({}) });
+            }
+          };
+          const cb = snap => {
+            const d = snap.data();
+            if (d && d.roomId === id) finish(d);
+          };
+          if (!this._watchers[id]) this._watchers[id] = [];
+          this._watchers[id].push(cb);
+          try {
+            this.client.subscribe(topic, { qos: 0 });
+          } catch (e) {}
+          setTimeout(() => {
+            this._watchers[id] = (this._watchers[id] || []).filter(fn => fn !== cb);
+            finish(this._rooms[id] && this._rooms[id].roomId === id ? this._rooms[id] : null);
+          }, 1500);
+        });
       },
       async updateRoom(id, patch) {
-        if (!this._rooms[id]) this._rooms[id] = {};
+        if (!this._rooms[id]) this._rooms[id] = { roomId: id };
         Object.assign(this._rooms[id], patch);
+        this._publish(id, this._rooms[id], true);
       },
-      watchRoom() { return () => {}; }
+      watchRoom(id, cb) {
+        if (!this.client) this.init();
+        const topic = this._prefix + id;
+        if (!this._watchers[id]) this._watchers[id] = [];
+        this._watchers[id].push(cb);
+        try {
+          this.client.subscribe(topic, { qos: 0 });
+        } catch (e) {}
+        if (this._rooms[id]) {
+          cb({ exists: () => true, data: () => this._rooms[id] });
+        }
+        return () => {
+          this._watchers[id] = (this._watchers[id] || []).filter(fn => fn !== cb);
+        };
+      }
     };
 
     // ==========================================
@@ -2537,6 +2648,7 @@
 
     function handleBattleSolved() {
       battle.mySolved = true;
+      const isHost = battle.role === 'host';
       if (!battle.roundWinner) {
         battle.roundWinner = 'me';
         battle.myWins++;
@@ -2547,6 +2659,13 @@
         setFeedback('🎉', 'せいかい！', 'success');
       }
       updateBattleHud();
+      if (battle.role !== 'cpu' && battle.roomId) {
+        const patch = isHost
+          ? { hostSolvedRound: state.qIdx, hostWins: battle.myWins, hostProg: `${state.fieldOrder.length} / ${state.fieldOrder.length}`, hostInputs: { ...state.inputs } }
+          : { guestSolvedRound: state.qIdx, guestWins: battle.myWins, guestProg: `${state.fieldOrder.length} / ${state.fieldOrder.length}`, guestInputs: { ...state.inputs } };
+        if (state.qIdx >= 4) patch.status = 'finished';
+        window.NetBridge.updateRoom(battle.roomId, patch);
+      }
       if (battle.cpuTimer) { clearInterval(battle.cpuTimer); battle.cpuTimer = null; }
       if (!battle.advancing) {
         battle.advancing = true;
