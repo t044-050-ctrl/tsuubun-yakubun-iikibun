@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>通分 約分 いい気分</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "BIZ UDPGothic", sans-serif;
+    }
+    input {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .btn-pop {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-pop:active {
+      transform: translateY(2px) scale(0.98);
+    }
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .frac-bar {
+      display: block;
+      width: 100%;
+      height: 3.5px;
+      border-radius: 9999px;
+      background-color: #334155;
+    }
+    .frac-bar-pink { background-color: #ec4899; }
+    .frac-bar-amber { background-color: #f59e0b; }
+    .in-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 14px;
+      border: 3px solid #cbd5e1;
+      background-color: #f8fafc;
+      font-weight: 900;
+      color: #0f172a;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .in-box.is-empty {
+      background-color: #f1f5f9;
+      border-style: dashed;
+    }
+    .in-box.active {
+      border-color: #0ea5e9;
+      background-color: #e0f2fe;
+      box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.25);
+      transform: scale(1.04);
+    }
+    .in-box.correct {
+      border-color: #10b981;
+      background-color: #d1fae5;
+      color: #065f46;
+    }
+    .in-box.wrong {
+      border-color: #f43f5e;
+      background-color: #ffe4e6;
+      color: #9f1239;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.25s ease-out; }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-sky-50 via-white to-amber-50 min-h-screen text-slate-800 flex flex-col">
+
+  <!-- ヘッダー -->
+  <header class="w-full bg-white/90 backdrop-blur border-b-2 border-sky-100 sticky top-0 z-20 px-4 py-2.5">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 cursor-pointer" id="header-home-btn">
+        <span class="text-2xl">🎵</span>
+        <h1 class="text-lg sm:text-xl font-black tracking-tight text-sky-700">通分 約分 いい気分</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="course-badge" class="hidden text-xs font-black bg-sky-100 text-sky-700 px-3 py-1 rounded-full">【通分】</span>
+        <div id="score-badge" class="hidden text-xs sm:text-sm font-black bg-amber-100 text-amber-800 px-3 py-1 rounded-full">
+          ⭐ <span id="score-num">0</span> pt
+        </div>
+        <button id="home-btn" class="hidden btn-pop text-xs font-black bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-full">
+          🏠 もどる
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- トップ画面 -->
+  <main id="screen-home" class="flex-1 flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-white rounded-3xl shadow-xl border-2 border-sky-100 p-6 sm:p-8 flex flex-col gap-6">
+      <div class="text-center">
+        <div class="inline-block bg-sky-100 text-sky-700 text-xs font-black px-3 py-1 rounded-full mb-2">小学5年 算数</div>
+        <h2 class="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight">通分 約分 いい気分</h2>
+        <p class="text-sm font-bold text-slate-500 mt-2">コースをえらんでスタート！数字を入れると自動で判定するよ。</p>
+      </div>
+
+      <!-- 6コース選択（2列×3段でサイズ統一） -->
+      <div class="grid grid-cols-2 gap-3">
+        <button data-mode="tsubun" class="mode-card btn-pop bg-sky-50 border-sky-500 rounded-2xl h-[76px] px-3 border-2 flex items-center justify-center gap-2 text-left">
+          <span class="text-2xl text-sky-500 font-black shrink-0">＝</span>
+          <div class="flex flex-col">
+            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">通分</span>
+            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">分母をそろえる</span>
+          </div>
+        </button>
+        <button data-mode="yakubun" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
+          <span class="text-2xl text-emerald-500 font-black shrink-0">✂️</span>
+          <div class="flex flex-col">
+            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">約分</span>
+            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">小さくする</span>
+          </div>
+        </button>
+        <button data-mode="add" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
+          <span class="text-2xl text-pink-500 font-black shrink-0">＋</span>
+          <div class="flex flex-col">
+            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">通分のたし算</span>
+            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">そろえてたす</span>
+          </div>
+        </button>
+        <button data-mode="sub" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
+          <span class="text-2xl text-amber-500 font-black shrink-0">－</span>
+          <div class="flex flex-col">
+            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">通分のひき算</span>
+            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">そろえてひく</span>
+          </div>
+        </button>
+        <button data-mode="three" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
+          <span class="text-2xl text-indigo-500 font-black shrink-0">③</span>
+          <div class="flex flex-col">
+            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">3つの数の計算</span>
+            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">まとめて通分</span>
+          </div>
+        </button>
+        <button data-mode="mixed" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
+          <span class="text-2xl text-rose-500 font-black shrink-0">1½</span>
+          <div class="flex flex-col">
+            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">帯分数の計算</span>
+            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">仮分数で計算</span>
+          </div>
+        </button>
+      </div>
+
+      <div id="home-note" class="bg-sky-50 border border-sky-200 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold text-sky-800 text-center">
+        💡 最小公倍数をみつけて、分母をそろえよう！
+      </div>
+
+      <button id="start-btn" class="btn-pop w-full py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xl font-black shadow-lg">
+        スタート！
+      </button>
+    </div>
+  </main>
+
+  <!-- ゲーム画面 -->
+  <main id="screen-game" class="hidden flex-1 w-full max-w-5xl mx-auto p-3 sm:p-4 flex flex-col gap-3">
+    <!-- 上部ステータスバー -->
+    <div class="flex items-center justify-between gap-2 bg-white rounded-2xl border-2 border-slate-100 px-4 py-2 shadow-sm">
+      <div class="flex items-center gap-2">
+        <span id="stage-label" class="text-xs sm:text-sm font-black bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full">ステージ 1</span>
+        <span id="q-progress" class="text-xs sm:text-sm font-black text-slate-600">第 1 / 3 問</span>
+      </div>
+      <button id="hint-btn" class="btn-pop text-xs font-black bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1.5 rounded-full">
+        💡 <span id="hint-btn-label">倍数ヒントを見る</span>
+      </button>
+    </div>
+
+    <!-- メインエリア -->
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <!-- 左：ガイド -->
+      <aside class="lg:col-span-4 bg-white rounded-3xl border-2 border-slate-100 shadow-sm p-4 flex flex-col gap-3 justify-between">
+        <div>
+          <h3 id="guide-title" class="text-base font-black text-slate-800 mb-3">通分のすすめかた</h3>
+          <div class="flex flex-col gap-2 text-xs sm:text-sm font-bold text-slate-600">
+            <div id="guide-step-1" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">① 分母をそろえる</div>
+            <div id="guide-step-2" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">② 分子を計算する</div>
+            <div id="guide-step-3" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">③ 答えを確認する</div>
+          </div>
+        </div>
+        <div id="feedback-bar" class="rounded-2xl bg-slate-100 px-3 py-3 text-xs sm:text-sm font-black text-slate-700 flex items-center gap-2">
+          <span id="feedback-icon" class="text-lg">✏️</span>
+          <span id="feedback-text">入力しよう！</span>
+        </div>
+      </aside>
+
+      <!-- 右：問題パネル -->
+      <section class="lg:col-span-8 flex flex-col gap-3">
+        <div class="relative flex-1 bg-white rounded-3xl border-2 border-slate-100 shadow-sm p-4 sm:p-6 flex items-center justify-center min-h-[240px]">
+          <!-- 赤マル -->
+          <div id="red-maru" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none z-10 animate-pop">
+            <div class="w-40 h-40 rounded-full border-[12px] border-rose-500/85 bg-white/60 flex items-center justify-center shadow-lg">
+              <span class="text-rose-600 font-black text-2xl">大正解！</span>
+            </div>
+          </div>
+
+          <!-- 通分パネル -->
+          <div id="panel-tsubun" class="hidden w-full flex flex-col items-center justify-center gap-5">
+            <div class="flex items-center justify-center gap-4 flex-wrap">
+              <div class="frac text-pink-500 min-w-[48px]">
+                <span id="tb-n1" class="text-4xl font-black">1</span>
+                <span class="frac-bar frac-bar-pink"></span>
+                <span id="tb-d1" class="text-4xl font-black">2</span>
+              </div>
+              <span class="text-2xl font-black text-slate-400">＝</span>
+              <div class="frac min-w-[66px]">
+                <div id="tb-a1n" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="t_n1"></div>
+                <span class="frac-bar"></span>
+                <div id="tb-cd" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="t_cd"></div>
+              </div>
+            </div>
+            <div class="flex items-center justify-center gap-4 flex-wrap">
+              <div class="frac text-amber-500 min-w-[48px]">
+                <span id="tb-n2" class="text-4xl font-black">1</span>
+                <span class="frac-bar frac-bar-amber"></span>
+                <span id="tb-d2" class="text-4xl font-black">3</span>
+              </div>
+              <span class="text-2xl font-black text-slate-400">＝</span>
+              <div class="frac min-w-[66px]">
+                <div id="tb-a2n" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="t_n2"></div>
+                <span class="frac-bar"></span>
+                <div id="tb-cd2" class="w-[66px] h-[54px] rounded-xl bg-sky-50 border-2 border-dashed border-sky-200 text-sky-600 text-2xl font-black flex items-center justify-center">?</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 約分パネル -->
+          <div id="panel-yakubun" class="hidden w-full flex flex-col items-center justify-center gap-4">
+            <div class="flex items-center justify-center gap-4 flex-wrap">
+              <div class="frac text-emerald-600 min-w-[54px]">
+                <span id="yb-n" class="text-4xl font-black">6</span>
+                <span class="frac-bar !bg-emerald-500"></span>
+                <span id="yb-d" class="text-4xl font-black">9</span>
+              </div>
+              <div class="flex flex-col items-center gap-1">
+                <span class="text-xs font-black text-emerald-700">÷</span>
+                <div id="yb-g" class="in-box is-empty w-[54px] h-[48px] text-2xl" data-field="y_g"></div>
+              </div>
+              <span class="text-2xl font-black text-slate-400">＝</span>
+              <div class="frac min-w-[66px]">
+                <div id="yb-an" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="y_n"></div>
+                <span class="frac-bar"></span>
+                <div id="yb-ad" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="y_d"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- たし算・ひき算パネル -->
+          <div id="panel-calc" class="hidden w-full flex flex-col items-center justify-center gap-4">
+            <div class="flex items-center justify-center gap-3 flex-wrap">
+              <div class="frac text-pink-500 min-w-[42px]">
+                <span id="c-n1" class="text-3xl font-black">1</span>
+                <span class="frac-bar frac-bar-pink"></span>
+                <span id="c-d1" class="text-3xl font-black">2</span>
+              </div>
+              <span id="c-op" class="text-2xl font-black text-slate-500">＋</span>
+              <div class="frac text-amber-500 min-w-[42px]">
+                <span id="c-n2" class="text-3xl font-black">1</span>
+                <span class="frac-bar frac-bar-amber"></span>
+                <span id="c-d2" class="text-3xl font-black">3</span>
+              </div>
+              <span class="text-2xl font-black text-slate-400">＝</span>
+              <div class="frac min-w-[60px]">
+                <div id="c-t1n" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_t1n"></div>
+                <span class="frac-bar"></span>
+                <div id="c-cd" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_cd"></div>
+              </div>
+              <span id="c-op2" class="text-xl font-black text-slate-500">＋</span>
+              <div class="frac min-w-[60px]">
+                <div id="c-t2n" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_t2n"></div>
+                <span class="frac-bar"></span>
+                <div id="c-cd2" class="w-[60px] h-[50px] rounded-xl bg-sky-50 border-2 border-dashed border-sky-200 text-sky-600 text-xl font-black flex items-center justify-center">?</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-center gap-3 flex-wrap">
+              <span class="text-2xl font-black text-slate-400">＝</span>
+              <div class="frac min-w-[62px]">
+                <div id="c-rn" class="in-box is-empty w-[62px] h-[50px] text-xl" data-field="c_rn"></div>
+                <span class="frac-bar"></span>
+                <div id="c-rd" class="w-[62px] h-[50px] rounded-xl bg-sky-50 border-2 border-dashed border-sky-200 text-sky-600 text-xl font-black flex items-center justify-center">?</div>
+              </div>
+              <div id="c-fin-wrap" class="hidden flex items-center gap-2">
+                <span class="text-2xl font-black text-slate-400">＝</span>
+                <div class="frac min-w-[60px]">
+                  <div id="c-fn" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_fn"></div>
+                  <span class="frac-bar"></span>
+                  <div id="c-fd" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_fd"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3つの数の計算パネル -->
+          <div id="panel-three" class="hidden w-full flex flex-col items-center justify-center gap-4">
+            <div class="flex items-center justify-center gap-2.5 flex-wrap">
+              <div class="frac text-pink-500 min-w-[38px]">
+                <span id="th-f1n" class="text-3xl font-black">1</span>
+                <span class="frac-bar frac-bar-pink"></span>
+                <span id="th-f1d" class="text-3xl font-black">2</span>
+              </div>
+              <span id="th-op1" class="text-2xl font-black text-slate-500">＋</span>
+              <div class="frac text-amber-500 min-w-[38px]">
+                <span id="th-f2n" class="text-3xl font-black">2</span>
+                <span class="frac-bar frac-bar-amber"></span>
+                <span id="th-f2d" class="text-3xl font-black">3</span>
+              </div>
+              <span id="th-op2" class="text-2xl font-black text-slate-500">＋</span>
+              <div class="frac text-indigo-500 min-w-[38px]">
+                <span id="th-f3n" class="text-3xl font-black">1</span>
+                <span class="frac-bar !bg-indigo-400"></span>
+                <span id="th-f3d" class="text-3xl font-black">4</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+              <span class="text-xl font-black text-slate-400">＝</span>
+              <div class="frac min-w-[54px]">
+                <div id="th-t1n" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_t1n"></div>
+                <span class="frac-bar"></span>
+                <div id="th-cd" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_cd"></div>
+              </div>
+              <span id="th-op1b" class="text-lg font-black text-slate-500">＋</span>
+              <div class="frac min-w-[54px]">
+                <div id="th-t2n" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_t2n"></div>
+                <span class="frac-bar"></span>
+                <div id="th-cd2" class="w-[54px] h-[46px] rounded-xl bg-indigo-50 border-2 border-dashed border-indigo-200 text-indigo-600 text-lg font-black flex items-center justify-center">?</div>
+              </div>
+              <span id="th-op2b" class="text-lg font-black text-slate-500">＋</span>
+              <div class="frac min-w-[54px]">
+                <div id="th-t3n" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_t3n"></div>
+                <span class="frac-bar"></span>
+                <div id="th-cd3" class="w-[54px] h-[46px] rounded-xl bg-indigo-50 border-2 border-dashed border-indigo-200 text-indigo-600 text-lg font-black flex items-center justify-center">?</div>
+              </div>
+              <span class="text-xl font-black text-slate-400">＝</span>
+              <div class="frac min-w-[56px]">
+                <div id="th-rn" class="in-box is-empty w-[56px] h-[46px] text-lg" data-field="th_rn"></div>
+                <span class="frac-bar"></span>
+                <div id="th-rd" class="w-[56px] h-[46px] rounded-xl bg-indigo-50 border-2 border-dashed border-indigo-200 text-indigo-600 text-lg font-black flex items-center justify-center">?</div>
+              </div>
+              <div id="th-fin-wrap" class="hidden flex items-center gap-2">
+                <span class="text-xl font-black text-slate-400">＝</span>
+                <div class="frac min-w-[54px]">
+                  <div id="th-fn" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_fn"></div>
+                  <span class="frac-bar"></span>
+                  <div id="th-fd" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_fd"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 帯分数の計算パネル -->
+          <div id="panel-mixed" class="hidden w-full flex flex-col items-center justify-center gap-4">
+            <div class="flex items-center justify-center gap-3 flex-wrap">
+              <div class="flex items-center gap-1">
+                <span id="mx-w1" class="text-3xl font-black text-pink-600">1</span>
+                <div class="frac text-pink-500 min-w-[36px]">
+                  <span id="mx-n1" class="text-2xl font-black">1</span>
+                  <span class="frac-bar frac-bar-pink"></span>
+                  <span id="mx-d1" class="text-2xl font-black">2</span>
+                </div>
+              </div>
+              <span id="mx-op" class="text-2xl font-black text-slate-500">＋</span>
+              <div class="flex items-center gap-1">
+                <span id="mx-w2" class="text-3xl font-black text-amber-600">1</span>
+                <div class="frac text-amber-500 min-w-[36px]">
+                  <span id="mx-n2" class="text-2xl font-black">1</span>
+                  <span class="frac-bar frac-bar-amber"></span>
+                  <span id="mx-d2" class="text-2xl font-black">3</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+              <span class="text-xl font-black text-slate-400">＝</span>
+              <div class="frac min-w-[58px]">
+                <div id="mx-t1n" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_t1n"></div>
+                <span class="frac-bar"></span>
+                <div id="mx-cd" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_cd"></div>
+              </div>
+              <span id="mx-op2" class="text-lg font-black text-slate-500">＋</span>
+              <div class="frac min-w-[58px]">
+                <div id="mx-t2n" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_t2n"></div>
+                <span class="frac-bar"></span>
+                <div id="mx-cd2" class="w-[58px] h-[48px] rounded-xl bg-rose-50 border-2 border-dashed border-rose-200 text-rose-600 text-lg font-black flex items-center justify-center">?</div>
+              </div>
+              <span class="text-xl font-black text-slate-400">＝</span>
+              <div class="frac min-w-[60px]">
+                <div id="mx-rn" class="in-box is-empty w-[60px] h-[48px] text-lg" data-field="mx_rn"></div>
+                <span class="frac-bar"></span>
+                <div id="mx-rd" class="w-[60px] h-[48px] rounded-xl bg-rose-50 border-2 border-dashed border-rose-200 text-rose-600 text-lg font-black flex items-center justify-center">?</div>
+              </div>
+              <div id="mx-fin-wrap" class="hidden flex items-center gap-2">
+                <span class="text-xl font-black text-slate-400">＝</span>
+                <div class="frac min-w-[58px]">
+                  <div id="mx-fn" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_fn"></div>
+                  <span class="frac-bar"></span>
+                  <div id="mx-fd" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_fd"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 数字キーパッド -->
+        <div class="bg-white rounded-3xl border-2 border-slate-100 shadow-sm p-3">
+          <div class="grid grid-cols-6 gap-2">
+            <button data-key="1" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">1</button>
+            <button data-key="2" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">2</button>
+            <button data-key="3" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">3</button>
+            <button data-key="4" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">4</button>
+            <button data-key="5" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">5</button>
+            <button data-key="BS" class="keypad-btn btn-pop h-12 rounded-2xl bg-rose-100 hover:bg-rose-200 text-sm font-black text-rose-700">けす</button>
+            <button data-key="6" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">6</button>
+            <button data-key="7" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">7</button>
+            <button data-key="8" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">8</button>
+            <button data-key="9" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">9</button>
+            <button data-key="0" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">0</button>
+            <button data-key="CLR" class="keypad-btn btn-pop h-12 rounded-2xl bg-amber-100 hover:bg-amber-200 text-xs font-black text-amber-800">全消去</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ヒントモーダル -->
+  <div id="modal-hint" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-3xl shadow-2xl border-2 border-amber-200 w-full max-w-lg p-5 flex flex-col gap-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 id="hint-modal-title" class="text-lg font-black text-slate-800">倍数ヒント</h3>
+        <button id="hint-close-btn" class="btn-pop px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-black">とじる</button>
+      </div>
+      <p id="hint-modal-desc" class="text-xs sm:text-sm font-bold text-slate-600"></p>
+      <div id="hint-body" class="flex flex-col gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200"></div>
+    </div>
+  </div>
+
+  <!-- ステージクリアモーダル -->
+  <div id="modal-stage-clear" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+    <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-300 w-full max-w-sm p-6 text-center flex flex-col gap-4 animate-pop">
+      <div class="text-5xl">🎉</div>
+      <h3 class="text-2xl font-black text-slate-800">ステージクリア！</h3>
+      <p id="sc-desc" class="text-sm font-bold text-slate-600">3問すべて大正解！</p>
+      <button id="sc-next-btn" class="btn-pop w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-lg font-black shadow-lg">
+        つぎのステージへ！
+      </button>
+      <p class="text-[11px] font-bold text-slate-400">Enter / Space キーでもすすめるよ</p>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; };
+    const lcm = (a, b) => Math.abs(a * b) / gcd(a, b);
+    const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+    const MODE_NAMES = {
+      tsubun: '通分',
+      yakubun: '約分',
+      add: '通分のたし算',
+      sub: '通分のひき算',
+      three: '3つの数の計算',
+      mixed: '帯分数の計算'
+    };
+
+    const state = {
+      mode: 'tsubun',
+      stage: 1,
+      qIdx: 0,
+      score: 0,
+      questions: [],
+      inputs: {},
+      fieldOrder: [],
+      activeField: null,
+      solved: false
+    };
+
+    function buildQuestions(mode) {
+      if (mode === 'tsubun') {
+        return shuffle([
+          { n1: 1, d1: 2, n2: 1, d2: 3 },
+          { n1: 2, d1: 3, n2: 1, d2: 4 },
+          { n1: 3, d1: 4, n2: 1, d2: 6 },
+          { n1: 2, d1: 5, n2: 1, d2: 3 },
+          { n1: 5, d1: 6, n2: 3, d2: 4 },
+          { n1: 3, d1: 5, n2: 1, d2: 2 },
+          { n1: 1, d1: 4, n2: 2, d2: 5 },
+          { n1: 4, d1: 9, n2: 5, d2: 12 },
+          { n1: 3, d1: 8, n2: 5, d2: 6 }
+        ]);
+      }
+      if (mode === 'yakubun') {
+        return shuffle([
+          { n1: 2, d1: 4 }, { n1: 3, d1: 6 }, { n1: 4, d1: 6 },
+          { n1: 6, d1: 8 }, { n1: 6, d1: 9 }, { n1: 4, d1: 10 },
+          { n1: 6, d1: 10 }, { n1: 8, d1: 12 }, { n1: 9, d1: 12 },
+          { n1: 10, d1: 15 }, { n1: 6, d1: 12 }, { n1: 12, d1: 18 }
+        ]).map(q => {
+          const g = gcd(q.n1, q.d1);
+          return { n1: q.n1, d1: q.d1, g, n2: q.n1 / g, d2: q.d1 / g };
+        });
+      }
+      if (mode === 'add') {
+        return shuffle([
+          { n1: 1, d1: 2, op: '＋', n2: 1, d2: 3 },
+          { n1: 1, d1: 3, op: '＋', n2: 2, d2: 5 },
+          { n1: 1, d1: 4, op: '＋', n2: 1, d2: 2 },
+          { n1: 1, d1: 6, op: '＋', n2: 1, d2: 3 },
+          { n1: 1, d1: 2, op: '＋', n2: 1, d2: 5 },
+          { n1: 1, d1: 3, op: '＋', n2: 1, d2: 4 },
+          { n1: 2, d1: 5, op: '＋', n2: 1, d2: 10 },
+          { n1: 3, d1: 8, op: '＋', n2: 1, d2: 4 },
+          { n1: 1, d1: 6, op: '＋', n2: 3, d2: 10 }
+        ]);
+      }
+      if (mode === 'sub') {
+        return shuffle([
+          { n1: 1, d1: 2, op: '－', n2: 1, d2: 3 },
+          { n1: 2, d1: 3, op: '－', n2: 3, d2: 5 },
+          { n1: 3, d1: 4, op: '－', n2: 1, d2: 2 },
+          { n1: 5, d1: 6, op: '－', n2: 1, d2: 2 },
+          { n1: 4, d1: 5, op: '－', n2: 1, d2: 2 },
+          { n1: 2, d1: 3, op: '－', n2: 1, d2: 6 },
+          { n1: 3, d1: 4, op: '－', n2: 3, d2: 10 },
+          { n1: 7, d1: 8, op: '－', n2: 1, d2: 4 },
+          { n1: 5, d1: 6, op: '－', n2: 1, d2: 4 }
+        ]);
+      }
+      if (mode === 'three') {
+        return shuffle([
+          { n1: 1, d1: 2, op1: '＋', n2: 2, d2: 3, op2: '＋', n3: 1, d3: 4 },
+          { n1: 1, d1: 2, op1: '＋', n2: 1, d2: 3, op2: '－', n3: 1, d3: 5 },
+          { n1: 3, d1: 5, op1: '－', n2: 1, d2: 2, op2: '－', n3: 1, d3: 10 },
+          { n1: 1, d1: 2, op1: '＋', n2: 1, d2: 3, op2: '＋', n3: 1, d3: 4 },
+          { n1: 11, d1: 12, op1: '－', n2: 2, d2: 3, op2: '－', n3: 1, d3: 4 },
+          { n1: 2, d1: 5, op1: '＋', n2: 1, d2: 2, op2: '－', n3: 3, d3: 10 },
+          { n1: 1, d1: 3, op1: '＋', n2: 1, d2: 4, op2: '＋', n3: 1, d3: 6 }
+        ]);
+      }
+      // mixed
+      return shuffle([
+        { w1: 3, n1: 1, d1: 2, op: '＋', w2: 1, n2: 5, d2: 6 },
+        { w1: 3, n1: 1, d1: 2, op: '－', w2: 1, n2: 5, d2: 6 },
+        { w1: 4, n1: 1, d1: 4, op: '＋', w2: 1, n2: 5, d2: 6 },
+        { w1: 2, n1: 2, d1: 3, op: '＋', w2: 3, n2: 1, d2: 2 },
+        { w1: 1, n1: 1, d1: 2, op: '＋', w2: 0, n2: 1, d2: 10 },
+        { w1: 3, n1: 5, d1: 12, op: '－', w2: 2, n2: 2, d2: 3 },
+        { w1: 1, n1: 3, d1: 4, op: '＋', w2: 0, n2: 1, d2: 3 }
+      ]);
+    }
+
+    function setFeedback(icon, text, type = 'neutral') {
+      $('feedback-icon').textContent = icon;
+      $('feedback-text').textContent = text;
+      const bar = $('feedback-bar');
+      bar.className = 'rounded-2xl px-3 py-3 text-xs sm:text-sm font-black flex items-center gap-2 ' + (
+        type === 'success' ? 'bg-emerald-100 text-emerald-800' :
+        type === 'error' ? 'bg-rose-100 text-rose-800' :
+        'bg-slate-100 text-slate-700'
+      );
+    }
+
+    function updateHomeNote() {
+      const notes = {
+        tsubun: '💡 最小公倍数をみつけて、分母をそろえよう！',
+        yakubun: '✂️ 分母と分子を同じ数（最大公約数）でわって、いちばん小さい分数にしよう！',
+        add: '＋ 通分して、分子をたし算しよう！（必要なときは約分も）',
+        sub: '－ 通分して、分子をひき算しよう！（必要なときは約分も）',
+        three: '③ 3つの分母の最小公倍数でまとめて通分して計算しよう！',
+        mixed: '1½ 帯分数を仮分数になおしてから通分して計算しよう！'
+      };
+      $('home-note').textContent = notes[state.mode];
+    }
+
+    function currentQ() {
+      return state.questions[state.qIdx];
+    }
+
+    function getAnswerMap() {
+      const q = currentQ();
+      if (state.mode === 'tsubun') {
+        const L = lcm(q.d1, q.d2);
+        return { t_cd: L, t_n1: q.n1 * (L / q.d1), t_n2: q.n2 * (L / q.d2) };
+      }
+      if (state.mode === 'yakubun') {
+        return { y_g: q.g, y_d: q.d2, y_n: q.n2 };
+      }
+      if (state.mode === 'add' || state.mode === 'sub') {
+        const c = q._calc;
+        return { c_cd: c.L, c_t1n: c.t1, c_t2n: c.t2, c_rn: c.raw, c_fd: c.redD, c_fn: c.redN };
+      }
+      if (state.mode === 'three') {
+        const t = q._three;
+        return { th_cd: t.L, th_t1n: t.t1, th_t2n: t.t2, th_t3n: t.t3, th_rn: t.raw, th_fd: t.redD, th_fn: t.redN };
+      }
+      const m = q._mixed;
+      return { mx_cd: m.L, mx_t1n: m.t1, mx_t2n: m.t2, mx_rn: m.raw, mx_fd: m.redD, mx_fn: m.redN };
+    }
+
+    function loadQuestion() {
+      if (state.qIdx >= state.questions.length) {
+        state.questions = buildQuestions(state.mode);
+        state.qIdx = 0;
+      }
+      state.solved = false;
+      $('red-maru').classList.add('hidden');
+      $('stage-label').textContent = `ステージ ${state.stage}`;
+      $('q-progress').textContent = `第 ${(state.qIdx % 3) + 1} / 3 問`;
+
+      ['panel-tsubun', 'panel-yakubun', 'panel-calc', 'panel-three', 'panel-mixed'].forEach(id => $(id).classList.add('hidden'));
+      document.querySelectorAll('.in-box').forEach(el => el.classList.remove('correct', 'wrong', 'active'));
+
+      const q = currentQ();
+      if (state.mode === 'tsubun') {
+        $('panel-tsubun').classList.remove('hidden');
+        $('tb-n1').textContent = q.n1; $('tb-d1').textContent = q.d1;
+        $('tb-n2').textContent = q.n2; $('tb-d2').textContent = q.d2;
+        state.inputs = { t_cd: '', t_n1: '', t_n2: '' };
+        state.fieldOrder = ['t_cd', 't_n1', 't_n2'];
+        $('guide-title').textContent = '通分のすすめかた';
+        $('guide-step-1').textContent = '① そろえる分母（最小公倍数）';
+        $('guide-step-2').textContent = '② 上の分数の分子';
+        $('guide-step-3').textContent = '③ 下の分数の分子';
+        $('hint-btn-label').textContent = '倍数ヒントを見る';
+        setFeedback('✏️', 'そろえる分母 → 分子 の順に入力しよう！');
+      } else if (state.mode === 'yakubun') {
+        $('panel-yakubun').classList.remove('hidden');
+        $('yb-n').textContent = q.n1; $('yb-d').textContent = q.d1;
+        state.inputs = { y_g: '', y_d: '', y_n: '' };
+        state.fieldOrder = ['y_g', 'y_d', 'y_n'];
+        $('guide-title').textContent = '✂️ 約分のすすめかた';
+        $('guide-step-1').textContent = '① わる数（最大公約数）';
+        $('guide-step-2').textContent = '② 分母をわる';
+        $('guide-step-3').textContent = '③ 分子をわる';
+        $('hint-btn-label').textContent = '約数ヒントを見る';
+        setFeedback('✂️', 'わる数 → 分母 → 分子 の順に入力しよう！');
+      } else if (state.mode === 'add' || state.mode === 'sub') {
+        $('panel-calc').classList.remove('hidden');
+        const L = lcm(q.d1, q.d2);
+        const t1 = q.n1 * (L / q.d1);
+        const t2 = q.n2 * (L / q.d2);
+        const raw = q.op === '＋' ? t1 + t2 : t1 - t2;
+        const g = gcd(raw, L);
+        q._calc = { L, t1, t2, raw, redN: raw / g, redD: L / g, needReduce: g > 1 };
+        $('c-n1').textContent = q.n1; $('c-d1').textContent = q.d1;
+        $('c-n2').textContent = q.n2; $('c-d2').textContent = q.d2;
+        $('c-op').textContent = q.op; $('c-op2').textContent = q.op;
+        $('c-fin-wrap').classList.toggle('hidden', !q._calc.needReduce);
+        state.inputs = { c_cd: '', c_t1n: '', c_t2n: '', c_rn: '', c_fd: '', c_fn: '' };
+        state.fieldOrder = ['c_cd', 'c_t1n', 'c_t2n', 'c_rn'];
+        if (q._calc.needReduce) state.fieldOrder.push('c_fd', 'c_fn');
+        $('guide-title').textContent = q.op === '＋' ? '通分のたし算' : '通分のひき算';
+        $('guide-step-1').textContent = '① 分母をそろえる';
+        $('guide-step-2').textContent = '② 分子をそろえて計算';
+        $('guide-step-3').textContent = '③ 必要なときは約分（分母→分子）';
+        $('hint-btn-label').textContent = '倍数ヒントを見る';
+        setFeedback('✏️', '通分して、分子を計算しよう！');
+      } else if (state.mode === 'three') {
+        $('panel-three').classList.remove('hidden');
+        const L = lcm(lcm(q.d1, q.d2), q.d3);
+        const t1 = q.n1 * (L / q.d1);
+        const t2 = q.n2 * (L / q.d2);
+        const t3 = q.n3 * (L / q.d3);
+        const a1 = q.op1 === '＋' ? t1 + t2 : t1 - t2;
+        const raw = q.op2 === '＋' ? a1 + t3 : a1 - t3;
+        const g = gcd(raw, L);
+        q._three = { L, t1, t2, t3, raw, redN: raw / g, redD: L / g, needReduce: g > 1 };
+        $('th-f1n').textContent = q.n1; $('th-f1d').textContent = q.d1;
+        $('th-f2n').textContent = q.n2; $('th-f2d').textContent = q.d2;
+        $('th-f3n').textContent = q.n3; $('th-f3d').textContent = q.d3;
+        $('th-op1').textContent = q.op1; $('th-op2').textContent = q.op2;
+        $('th-op1b').textContent = q.op1; $('th-op2b').textContent = q.op2;
+        $('th-fin-wrap').classList.toggle('hidden', !q._three.needReduce);
+        state.inputs = { th_cd: '', th_t1n: '', th_t2n: '', th_t3n: '', th_rn: '', th_fd: '', th_fn: '' };
+        state.fieldOrder = ['th_cd', 'th_t1n', 'th_t2n', 'th_t3n', 'th_rn'];
+        if (q._three.needReduce) state.fieldOrder.push('th_fd', 'th_fn');
+        $('guide-title').textContent = '③ 3つの数の計算';
+        $('guide-step-1').textContent = '① 3つの分母をそろえる';
+        $('guide-step-2').textContent = '② 3つの分子をそろえて計算';
+        $('guide-step-3').textContent = '③ 必要なときは約分（分母→分子）';
+        $('hint-btn-label').textContent = '倍数ヒントを見る';
+        setFeedback('✏️', '3つの分母の最小公倍数でまとめて通分しよう！');
+      } else {
+        $('panel-mixed').classList.remove('hidden');
+        const L = lcm(q.d1, q.d2);
+        const t1 = (q.w1 * q.d1 + q.n1) * (L / q.d1);
+        const t2 = (q.w2 * q.d2 + q.n2) * (L / q.d2);
+        const raw = q.op === '＋' ? t1 + t2 : t1 - t2;
+        const g = gcd(raw, L);
+        q._mixed = { L, t1, t2, raw, redN: raw / g, redD: L / g, needReduce: g > 1 };
+        $('mx-w1').textContent = q.w1 > 0 ? q.w1 : '';
+        $('mx-n1').textContent = q.n1; $('mx-d1').textContent = q.d1;
+        $('mx-w2').textContent = q.w2 > 0 ? q.w2 : '';
+        $('mx-n2').textContent = q.n2; $('mx-d2').textContent = q.d2;
+        $('mx-op').textContent = q.op; $('mx-op2').textContent = q.op;
+        $('mx-fin-wrap').classList.toggle('hidden', !q._mixed.needReduce);
+        state.inputs = { mx_cd: '', mx_t1n: '', mx_t2n: '', mx_rn: '', mx_fd: '', mx_fn: '' };
+        state.fieldOrder = ['mx_cd', 'mx_t1n', 'mx_t2n', 'mx_rn'];
+        if (q._mixed.needReduce) state.fieldOrder.push('mx_fd', 'mx_fn');
+        $('guide-title').textContent = '1½ 帯分数の計算';
+        $('guide-step-1').textContent = '① 分母をそろえる';
+        $('guide-step-2').textContent = '② 仮分数になおして計算';
+        $('guide-step-3').textContent = '③ 必要なときは約分（分母→分子）';
+        $('hint-btn-label').textContent = '倍数ヒントを見る';
+        setFeedback('✏️', '帯分数を仮分数に直して、通分して計算しよう！');
+      }
+
+      state.activeField = state.fieldOrder[0];
+      renderInputs();
+    }
+
+    function renderInputs() {
+      document.querySelectorAll('.in-box').forEach(el => {
+        const f = el.dataset.field;
+        const v = state.inputs[f] || '';
+        el.textContent = v;
+        el.classList.toggle('is-empty', v === '');
+        el.classList.toggle('active', f === state.activeField && !state.solved);
+      });
+      if (state.mode === 'tsubun') {
+        $('tb-cd2').textContent = state.inputs.t_cd || '?';
+      } else if (state.mode === 'add' || state.mode === 'sub') {
+        $('c-cd2').textContent = state.inputs.c_cd || '?';
+        $('c-rd').textContent = state.inputs.c_cd || '?';
+      } else if (state.mode === 'three') {
+        $('th-cd2').textContent = state.inputs.th_cd || '?';
+        $('th-cd3').textContent = state.inputs.th_cd || '?';
+        $('th-rd').textContent = state.inputs.th_cd || '?';
+      } else if (state.mode === 'mixed') {
+        $('mx-cd2').textContent = state.inputs.mx_cd || '?';
+        $('mx-rd').textContent = state.inputs.mx_cd || '?';
+      }
+    }
+
+    function checkAnswer() {
+      const ans = getAnswerMap();
+      const ok = state.fieldOrder.every(f => parseInt(state.inputs[f], 10) === ans[f]);
+      if (ok) {
+        state.solved = true;
+        state.score += 10;
+        $('score-num').textContent = state.score;
+        state.fieldOrder.forEach(f => {
+          const el = document.querySelector(`.in-box[data-field="${f}"]`);
+          if (el) { el.classList.remove('active', 'wrong'); el.classList.add('correct'); }
+        });
+        $('red-maru').classList.remove('hidden');
+        setFeedback('🎉', '大正解！（＋10pt）', 'success');
+        setTimeout(() => {
+          if ((state.qIdx + 1) % 3 === 0) {
+            $('sc-desc').textContent = `ステージ ${state.stage} の3問をクリアしたよ！`;
+            $('modal-stage-clear').classList.remove('hidden');
+          } else {
+            state.qIdx++;
+            loadQuestion();
+          }
+        }, 1000);
+      } else {
+        state.fieldOrder.forEach(f => {
+          const el = document.querySelector(`.in-box[data-field="${f}"]`);
+          if (el && parseInt(state.inputs[f], 10) !== ans[f]) el.classList.add('wrong');
+        });
+        setFeedback('💪', 'あれ？もういちど確認してみよう！', 'error');
+      }
+    }
+
+    function handleKey(key) {
+      if (state.solved || !state.activeField) return;
+      if (key === 'CLR') {
+        state.fieldOrder.forEach(f => state.inputs[f] = '');
+        state.activeField = state.fieldOrder[0];
+        document.querySelectorAll('.in-box').forEach(el => el.classList.remove('wrong'));
+        renderInputs();
+        return;
+      }
+      if (key === 'BS') {
+        state.inputs[state.activeField] = (state.inputs[state.activeField] || '').slice(0, -1);
+        document.querySelectorAll('.in-box').forEach(el => el.classList.remove('wrong'));
+        renderInputs();
+        return;
+      }
+      const ans = getAnswerMap();
+      const targetLen = String(ans[state.activeField]).length;
+      if ((state.inputs[state.activeField] || '').length >= Math.max(targetLen, 2)) return;
+      state.inputs[state.activeField] = (state.inputs[state.activeField] || '') + key;
+      document.querySelectorAll('.in-box').forEach(el => el.classList.remove('wrong'));
+
+      if (state.inputs[state.activeField].length >= targetLen) {
+        const idx = state.fieldOrder.indexOf(state.activeField);
+        if (idx < state.fieldOrder.length - 1) {
+          state.activeField = state.fieldOrder[idx + 1];
+        } else {
+          renderInputs();
+          checkAnswer();
+          return;
+        }
+      }
+      renderInputs();
+    }
+
+    function renderHint() {
+      const q = currentQ();
+      const body = $('hint-body');
+      if (state.mode === 'yakubun') {
+        $('hint-modal-title').textContent = '約数（われる数）ヒント';
+        $('hint-modal-desc').innerHTML = '分子と分母の両方でわれるいちばん大きい数が <span class="text-emerald-600 font-black">最大公約数</span> だよ！';
+        const divs = n => { const r = []; for (let i = 1; i <= n; i++) if (n % i === 0) r.push(i); return r; };
+        const makeRow = (num, cls) => {
+          const pills = divs(num).map(v => `<span class="inline-flex items-center justify-center min-w-[32px] h-8 px-1.5 rounded-lg font-black text-sm ${v === q.g ? 'bg-emerald-500 text-white shadow' : 'bg-white border border-slate-200 text-slate-600'}">${v}</span>`).join('');
+          return `<div class="flex items-center gap-2 flex-wrap"><span class="text-xs font-black px-2 py-1 rounded-lg ${cls}">${num}の約数</span>${pills}</div>`;
+        };
+        body.innerHTML = makeRow(q.n1, 'bg-pink-100 text-pink-700') + makeRow(q.d1, 'bg-amber-100 text-amber-700');
+      } else {
+        $('hint-modal-title').textContent = '倍数（〇の段）ヒント';
+        const L = state.mode === 'three' ? lcm(lcm(q.d1, q.d2), q.d3) : lcm(q.d1, q.d2);
+        $('hint-modal-desc').innerHTML = 'いちばん最初にそろう数が <span class="text-emerald-600 font-black">最小公倍数</span> だよ！';
+        const makeRow = (den, cls) => {
+          const pills = [];
+          for (let i = 1; i <= 10; i++) {
+            const v = den * i;
+            pills.push(`<span class="inline-flex items-center justify-center min-w-[32px] h-8 px-1.5 rounded-lg font-black text-sm ${v === L ? 'bg-emerald-500 text-white shadow' : 'bg-white border border-slate-200 text-slate-600'}">${v}</span>`);
+          }
+          return `<div class="flex items-center gap-2 flex-wrap"><span class="text-xs font-black px-2 py-1 rounded-lg ${cls}">${den}の倍数</span>${pills.join('')}</div>`;
+        };
+        let html = makeRow(q.d1, 'bg-pink-100 text-pink-700') + makeRow(q.d2, 'bg-amber-100 text-amber-700');
+        if (state.mode === 'three') html += makeRow(q.d3, 'bg-indigo-100 text-indigo-700');
+        body.innerHTML = html;
+      }
+      $('modal-hint').classList.remove('hidden');
+    }
+
+    function goHome() {
+      $('screen-game').classList.add('hidden');
+      $('screen-home').classList.remove('hidden');
+      $('course-badge').classList.add('hidden');
+      $('score-badge').classList.add('hidden');
+      $('home-btn').classList.add('hidden');
+      $('modal-stage-clear').classList.add('hidden');
+      $('modal-hint').classList.add('hidden');
+    }
+
+    function nextStage() {
+      $('modal-stage-clear').classList.add('hidden');
+      state.stage++;
+      state.qIdx++;
+      loadQuestion();
+    }
+
+    // イベント登録
+    document.querySelectorAll('.mode-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        document.querySelectorAll('.mode-card').forEach(b => {
+          const active = b.dataset.mode === state.mode;
+          b.className = 'mode-card btn-pop rounded-2xl h-[76px] px-3 border-2 flex items-center justify-center gap-2 text-left ' +
+            (active ? 'bg-sky-50 border-sky-500' : 'bg-white hover:bg-slate-50 border-slate-200');
+        });
+        updateHomeNote();
+      });
+    });
+
+    $('start-btn').addEventListener('click', () => {
+      state.stage = 1;
+      state.qIdx = 0;
+      state.score = 0;
+      state.questions = buildQuestions(state.mode);
+      $('score-num').textContent = '0';
+      $('course-badge').textContent = `【${MODE_NAMES[state.mode]}】`;
+      $('screen-home').classList.add('hidden');
+      $('screen-game').classList.remove('hidden');
+      $('course-badge').classList.remove('hidden');
+      $('score-badge').classList.remove('hidden');
+      $('home-btn').classList.remove('hidden');
+      loadQuestion();
+    });
+
+    $('home-btn').addEventListener('click', goHome);
+    $('header-home-btn').addEventListener('click', goHome);
+    $('hint-btn').addEventListener('click', renderHint);
+    $('hint-close-btn').addEventListener('click', () => $('modal-hint').classList.add('hidden'));
+    $('sc-next-btn').addEventListener('click', nextStage);
+
+    document.querySelectorAll('.in-box').forEach(el => {
+      el.addEventListener('click', () => {
+        if (state.solved) return;
+        state.activeField = el.dataset.field;
+        renderInputs();
+      });
+    });
+
+    document.querySelectorAll('.keypad-btn').forEach(btn => {
+      btn.addEventListener('click', () => handleKey(btn.dataset.key));
+    });
+
+    document.addEventListener('keydown', e => {
+      if (!$('modal-stage-clear').classList.contains('hidden')) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          nextStage();
+        }
+        return;
+      }
+      if ($('screen-game').classList.contains('hidden')) return;
+      if (/^[0-9]$/.test(e.key)) handleKey(e.key);
+      else if (e.key === 'Backspace') handleKey('BS');
+      else if (e.key === 'Escape') handleKey('CLR');
+    });
+
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('selectstart', e => {
+      if (e.target.tagName !== 'INPUT') e.preventDefault();
+    });
+  </script>
+</body>
+</html>
