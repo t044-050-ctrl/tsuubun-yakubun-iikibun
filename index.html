@@ -3,923 +3,2796 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>通分 約分 いい気分</title>
-    <meta property="og:title" content="通分 約分 いい気分">
-    <meta property="og:description" content="【５年算数】通分と約分の計算練習アプリです。">
-    <meta property="og:type" content="website"
+  <title>通分 約分 いい気分 - 小学5年生 算数アプリ</title>
+  <!-- ファビコン（タイトル左の½マーク） -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FCD34D'/%3E%3Cstop offset='100%25' stop-color='%23FB923C'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='16' fill='url(%23g)' stroke='%23FFFFFF' stroke-width='4'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-size='36' font-weight='900' fill='%23FFFFFF' text-anchor='middle'%3E%C2%BD%3C/text%3E%3C/svg%3E">
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- MQTT.js (P2P通信対戦用) -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <!-- Google Fonts: Zen Maru Gothic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
   <style>
+    * { box-sizing: border-box; }
     html, body {
-      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif;
+      background-color: #EBF5FF;
+      background-image:
+        radial-gradient(#DBEAFE 2px, transparent 2px),
+        radial-gradient(#FCE7F3 2px, transparent 2px);
+      background-size: 36px 36px;
+      background-position: 0 0, 18px 18px;
+      touch-action: manipulation;
       user-select: none;
+      -webkit-user-select: none;
       -webkit-touch-callout: none;
-      font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "BIZ UDPGothic", sans-serif;
     }
-    input {
-      -webkit-user-select: text;
-      user-select: text;
+
+    /* 16:9 コンテナ（どの画面でもスクロールなしで収まる） */
+    .stage-16-9 {
+      width: min(96vw, calc(96vh * 16 / 9));
+      height: min(96vh, calc(96vw * 9 / 16));
+      aspect-ratio: 16 / 9;
     }
-    .btn-pop {
-      transition: transform 0.1s ease, box-shadow 0.1s ease;
-    }
-    .btn-pop:active {
-      transform: translateY(2px) scale(0.98);
-    }
+
+    /* 分数レイアウト */
     .frac {
       display: inline-flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      vertical-align: middle;
     }
     .frac-bar {
-      display: block;
       width: 100%;
-      height: 3.5px;
+      height: 4px;
       border-radius: 9999px;
-      background-color: #334155;
+      background-color: #475569;
+      margin: 4px 0;
     }
-    .frac-bar-pink { background-color: #ec4899; }
-    .frac-bar-amber { background-color: #f59e0b; }
+    .frac-bar-pink { background-color: #F472B6; }
+    .frac-bar-amber { background-color: #F59E0B; }
+
+    /* 入力ボックス */
     .in-box {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      border: 3px solid #CBD5E1;
       border-radius: 14px;
-      border: 3px solid #cbd5e1;
-      background-color: #f8fafc;
+      background: #FFFFFF;
       font-weight: 900;
-      color: #0f172a;
+      color: #334155;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: all 0.14s ease;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.04);
     }
-    .in-box.is-empty {
-      background-color: #f1f5f9;
-      border-style: dashed;
+    .in-box:hover {
+      border-color: #93C5FD;
     }
     .in-box.active {
-      border-color: #0ea5e9;
-      background-color: #e0f2fe;
-      box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.25);
+      border-color: #3B82F6 !important;
+      background: #EFF6FF !important;
+      color: #1E3A8A !important;
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25) !important;
       transform: scale(1.04);
     }
     .in-box.correct {
-      border-color: #10b981;
-      background-color: #d1fae5;
-      color: #065f46;
+      border-color: #10B981 !important;
+      background: #ECFDF5 !important;
+      color: #047857 !important;
     }
     .in-box.wrong {
-      border-color: #f43f5e;
-      background-color: #ffe4e6;
-      color: #9f1239;
+      border-color: #F43F5E !important;
+      background: #FFF1F2 !important;
+      color: #BE123C !important;
     }
+    .in-box.is-empty::after {
+      content: '?';
+      color: #CBD5E1;
+    }
+
+    /* 丸い「×○」入力バッジ */
+    .mult-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 9999px;
+      background: #E0F2FE;
+      border: 2px solid #BAE6FD;
+      color: #0284C7;
+      font-weight: 900;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .mult-badge.active {
+      background: #EFF6FF;
+      border-color: #3B82F6;
+      color: #1D4ED8;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.28);
+      transform: scale(1.1);
+    }
+    .mult-badge.correct {
+      background: #D1FAE5;
+      border-color: #10B981;
+      color: #047857;
+    }
+    .mult-badge.wrong {
+      background: #FFE4E6;
+      border-color: #F43F5E;
+      color: #BE123C;
+    }
+
+    /* ぷっくりボタン */
+    .btn-pop {
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-pop:active {
+      transform: translateY(2px);
+    }
+
+    /* アニメーション */
     @keyframes popIn {
-      0% { transform: scale(0.6); opacity: 0; }
-      70% { transform: scale(1.08); opacity: 1; }
+      0% { transform: scale(0.92); opacity: 0; }
       100% { transform: scale(1); opacity: 1; }
     }
-    .animate-pop { animation: popIn 0.25s ease-out; }
+    .animate-pop { animation: popIn 0.22s ease-out; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-5px); }
+      40%, 80% { transform: translateX(5px); }
+    }
+    .animate-shake { animation: shake 0.35s ease-in-out; }
+
+    /* 正解時の大きな赤○ */
+    @keyframes drawCircle {
+      0% { stroke-dashoffset: 850; opacity: 0.3; }
+      100% { stroke-dashoffset: 0; opacity: 0.92; }
+    }
+    .red-maru-path {
+      stroke-dasharray: 850;
+      stroke-dashoffset: 0;
+      animation: drawCircle 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transform: rotate(90deg);
+      transform-origin: 170px 170px;
+    }
+
+    /* 紙吹雪キャンバス */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    /* 合格証・超合格証の名前入力欄は文字入力を許可 */
+    .cert-name-input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* 金色超合格証の背景グラデーション */
+    .super-cert-bg {
+      background: linear-gradient(135deg, #fef9c3 0%, #fde047 28%, #fef08a 52%, #f59e0b 82%, #fef3c7 100%);
+    }
+
+    /* 面取り正方形（決定ボタン用） */
+    .chamfered-btn {
+      clip-path: polygon(
+        18% 0%, 82% 0%,
+        100% 18%, 100% 82%,
+        82% 100%, 18% 100%,
+        0% 82%, 0% 18%
+      );
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+    .chamfered-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* 下部一列テンキーの立体感 */
+    .num-btn-row {
+      box-shadow: 0 4px 0 #CBD5E1, 0 6px 12px rgba(0, 0, 0, 0.08);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .num-btn-row:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #CBD5E1, 0 2px 4px rgba(0, 0, 0, 0.08);
+    }
   </style>
 </head>
-<body class="bg-gradient-to-br from-sky-50 via-white to-amber-50 min-h-screen text-slate-800 flex flex-col">
+<body class="flex items-center justify-center">
+  <canvas id="confetti-canvas"></canvas>
 
-  <!-- ヘッダー -->
-  <header class="w-full bg-white/90 backdrop-blur border-b-2 border-sky-100 sticky top-0 z-20 px-4 py-2.5">
-    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 cursor-pointer" id="header-home-btn">
-        <span class="text-2xl">🎵</span>
-        <h1 class="text-lg sm:text-xl font-black tracking-tight text-sky-700">通分 約分 いい気分</h1>
+  <!-- 16:9 メインステージ（添付画像と同じクリーム〜ミントの方眼風背景） -->
+  <div id="app" class="stage-16-9 rounded-[24px] shadow-2xl border-4 border-white flex flex-col overflow-hidden relative" style="background: linear-gradient(135deg, #FEFCE8 0%, #FFFBEB 50%, #F0FDF4 100%);">
+
+    <!-- 共通ヘッダー -->
+    <header id="app-header" class="h-[10%] px-5 flex items-center justify-between shrink-0 z-20">
+      <div id="header-brand" class="hidden items-center gap-2.5 bg-white/95 backdrop-blur-sm px-3.5 py-1.5 rounded-full shadow-sm border-2 border-amber-200">
+        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-amber-300 to-orange-400 text-white flex items-center justify-center text-sm font-black shadow-sm">
+          ½
+        </div>
+        <span class="font-black text-slate-700 text-sm tracking-wide">通分 約分 いい気分</span>
       </div>
+      <div id="header-spacer" class="flex-1"></div>
+
+      <!-- 右上：進捗・スコア・対戦HUD・音あり・やめる -->
       <div class="flex items-center gap-2">
-        <span id="course-badge" class="hidden text-xs font-black bg-sky-100 text-sky-700 px-3 py-1 rounded-full">【通分】</span>
-        <div id="score-badge" class="hidden text-xs sm:text-sm font-black bg-amber-100 text-amber-800 px-3 py-1 rounded-full">
-          ⭐ <span id="score-num">0</span> pt
+        <div id="battle-hud" class="hidden items-center gap-2.5 bg-white/95 border-2 border-sky-400 px-3.5 py-1 rounded-full shadow-sm text-xs font-black">
+          <span class="text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full">合言葉: <span id="hud-room-id">----</span></span>
+          <span class="text-slate-700">第 <span id="hud-round" class="text-sky-600 text-sm">1</span> / 5 問</span>
+          <span id="hud-my-label" class="text-red-600">あなた:</span>
+          <span id="hud-my-stars" class="text-red-500 text-sm tracking-widest">☆☆☆☆☆</span>
         </div>
-        <button id="home-btn" class="hidden btn-pop text-xs font-black bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-full">
-          🏠 もどる
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- トップ画面 -->
-  <main id="screen-home" class="flex-1 flex flex-col items-center justify-center p-4">
-    <div class="w-full max-w-2xl bg-white rounded-3xl shadow-xl border-2 border-sky-100 p-6 sm:p-8 flex flex-col gap-6">
-      <div class="text-center">
-        <div class="inline-block bg-sky-100 text-sky-700 text-xs font-black px-3 py-1 rounded-full mb-2">小学5年 算数</div>
-        <h2 class="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight">通分 約分 いい気分</h2>
-        <p class="text-sm font-bold text-slate-500 mt-2">コースをえらんでスタート！数字を入れると自動で判定するよ。</p>
-      </div>
-
-      <!-- 6コース選択（2列×3段でサイズ統一） -->
-      <div class="grid grid-cols-2 gap-3">
-        <button data-mode="tsubun" class="mode-card btn-pop bg-sky-50 border-sky-500 rounded-2xl h-[76px] px-3 border-2 flex items-center justify-center gap-2 text-left">
-          <span class="text-2xl text-sky-500 font-black shrink-0">＝</span>
-          <div class="flex flex-col">
-            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">通分</span>
-            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">分母をそろえる</span>
+        <!-- 1人モード用HUD（商を立てましょうと同じステージ・残り秒数・pt） -->
+        <div id="solo-hud" class="hidden items-center gap-2">
+          <div class="bg-indigo-600 text-white font-black text-xs px-3.5 py-1.5 rounded-full shadow-sm flex items-center gap-1">
+            <span>ステージ</span>
+            <span id="hud-stage" class="text-yellow-300 text-sm">1</span>
+            <span class="opacity-90">(<span id="q-current">1</span>/3問)</span>
           </div>
-        </button>
-        <button data-mode="yakubun" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
-          <span class="text-2xl text-emerald-500 font-black shrink-0">✂️</span>
-          <div class="flex flex-col">
-            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">約分</span>
-            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">小さくする</span>
+          <div class="bg-white border-2 border-rose-400 text-rose-600 font-black text-xs px-3.5 py-1.5 rounded-full shadow-sm flex items-center gap-1">
+            <span>⏱ 残り</span>
+            <span id="hud-timer" class="text-sm tabular-nums">180</span>
+            <span>びょう</span>
           </div>
-        </button>
-        <button data-mode="add" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
-          <span class="text-2xl text-pink-500 font-black shrink-0">＋</span>
-          <div class="flex flex-col">
-            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">通分のたし算</span>
-            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">そろえてたす</span>
-          </div>
-        </button>
-        <button data-mode="sub" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
-          <span class="text-2xl text-amber-500 font-black shrink-0">－</span>
-          <div class="flex flex-col">
-            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">通分のひき算</span>
-            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">そろえてひく</span>
-          </div>
-        </button>
-        <button data-mode="three" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
-          <span class="text-2xl text-indigo-500 font-black shrink-0">③</span>
-          <div class="flex flex-col">
-            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">3つの数の計算</span>
-            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">まとめて通分</span>
-          </div>
-        </button>
-        <button data-mode="mixed" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left">
-          <span class="text-2xl text-rose-500 font-black shrink-0">1½</span>
-          <div class="flex flex-col">
-            <span class="text-sm sm:text-base font-black text-slate-800 whitespace-nowrap">帯分数の計算</span>
-            <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">仮分数で計算</span>
-          </div>
-        </button>
-      </div>
-
-      <div id="home-note" class="bg-sky-50 border border-sky-200 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold text-sky-800 text-center">
-        💡 最小公倍数をみつけて、分母をそろえよう！
-      </div>
-
-      <button id="start-btn" class="btn-pop w-full py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xl font-black shadow-lg">
-        スタート！
-      </button>
-    </div>
-  </main>
-
-  <!-- ゲーム画面 -->
-  <main id="screen-game" class="hidden flex-1 w-full max-w-5xl mx-auto p-3 sm:p-4 flex flex-col gap-3">
-    <!-- 上部ステータスバー -->
-    <div class="flex items-center justify-between gap-2 bg-white rounded-2xl border-2 border-slate-100 px-4 py-2 shadow-sm">
-      <div class="flex items-center gap-2">
-        <span id="stage-label" class="text-xs sm:text-sm font-black bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full">ステージ 1</span>
-        <span id="q-progress" class="text-xs sm:text-sm font-black text-slate-600">第 1 / 3 問</span>
-      </div>
-      <button id="hint-btn" class="btn-pop text-xs font-black bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1.5 rounded-full">
-        💡 <span id="hint-btn-label">倍数ヒントを見る</span>
-      </button>
-    </div>
-
-    <!-- メインエリア -->
-    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-      <!-- 左：ガイド -->
-      <aside class="lg:col-span-4 bg-white rounded-3xl border-2 border-slate-100 shadow-sm p-4 flex flex-col gap-3 justify-between">
-        <div>
-          <h3 id="guide-title" class="text-base font-black text-slate-800 mb-3">通分のすすめかた</h3>
-          <div class="flex flex-col gap-2 text-xs sm:text-sm font-bold text-slate-600">
-            <div id="guide-step-1" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">① 分母をそろえる</div>
-            <div id="guide-step-2" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">② 分子を計算する</div>
-            <div id="guide-step-3" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">③ 答えを確認する</div>
+          <div class="bg-amber-400 text-slate-900 font-black text-xs px-3.5 py-1.5 rounded-full shadow-sm flex items-center gap-1">
+            <span>🏆</span> <span id="score-num" class="text-sm tabular-nums">0</span> pt
           </div>
         </div>
-        <div id="feedback-bar" class="rounded-2xl bg-slate-100 px-3 py-3 text-xs sm:text-sm font-black text-slate-700 flex items-center gap-2">
-          <span id="feedback-icon" class="text-lg">✏️</span>
-          <span id="feedback-text">入力しよう！</span>
-        </div>
-      </aside>
+        <button id="sound-toggle" class="btn-pop bg-white hover:bg-slate-50 border-2 border-slate-300 text-slate-700 font-black text-xs rounded-full px-3.5 py-1.5 flex items-center gap-1.5 shadow-sm" title="おとの ON / OFF">
+          <span id="sound-icon" class="text-base">🔊</span>
+          <span id="sound-label">音あり</span>
+        </button>
+        <button id="home-btn" class="hidden btn-pop bg-rose-50 hover:bg-rose-100 text-rose-600 font-black text-xs px-3.5 py-1.5 rounded-full border-2 border-rose-300 shadow-sm">
+          🏠 やめる
+        </button>
+      </div>
+    </header>
 
-      <!-- 右：問題パネル -->
-      <section class="lg:col-span-8 flex flex-col gap-3">
-        <div class="relative flex-1 bg-white rounded-3xl border-2 border-slate-100 shadow-sm p-4 sm:p-6 flex items-center justify-center min-h-[240px]">
-          <!-- 赤マル -->
-          <div id="red-maru" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none z-10 animate-pop">
-            <div class="w-40 h-40 rounded-full border-[12px] border-rose-500/85 bg-white/60 flex items-center justify-center shadow-lg">
-              <span class="text-rose-600 font-black text-2xl">大正解！</span>
-            </div>
+    <!-- メインビュー切り替えエリア -->
+    <main class="flex-1 min-h-0 relative overflow-hidden">
+
+      <!-- =========================================
+           1. トップ画面（添付1枚目と同じ2カラム構成）
+           ========================================= -->
+      <section id="view-home" class="w-full h-full flex flex-col items-center justify-center px-6 pb-4">
+        <!-- タイトルロゴ -->
+        <div class="flex items-center gap-4 mb-4">
+          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-300 to-orange-400 border-4 border-white shadow-lg flex items-center justify-center text-white text-3xl font-black transform -rotate-6">
+            ½
           </div>
-
-          <!-- 通分パネル -->
-          <div id="panel-tsubun" class="hidden w-full flex flex-col items-center justify-center gap-5">
-            <div class="flex items-center justify-center gap-4 flex-wrap">
-              <div class="frac text-pink-500 min-w-[48px]">
-                <span id="tb-n1" class="text-4xl font-black">1</span>
-                <span class="frac-bar frac-bar-pink"></span>
-                <span id="tb-d1" class="text-4xl font-black">2</span>
-              </div>
-              <span class="text-2xl font-black text-slate-400">＝</span>
-              <div class="frac min-w-[66px]">
-                <div id="tb-a1n" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="t_n1"></div>
-                <span class="frac-bar"></span>
-                <div id="tb-cd" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="t_cd"></div>
-              </div>
+          <div>
+            <div class="inline-block bg-amber-400 text-amber-950 text-[11px] font-black px-3 py-0.5 rounded-full mb-1 shadow-sm">
+              小学5年生 算数・分数の通分＆約分マスター
             </div>
-            <div class="flex items-center justify-center gap-4 flex-wrap">
-              <div class="frac text-amber-500 min-w-[48px]">
-                <span id="tb-n2" class="text-4xl font-black">1</span>
-                <span class="frac-bar frac-bar-amber"></span>
-                <span id="tb-d2" class="text-4xl font-black">3</span>
-              </div>
-              <span class="text-2xl font-black text-slate-400">＝</span>
-              <div class="frac min-w-[66px]">
-                <div id="tb-a2n" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="t_n2"></div>
-                <span class="frac-bar"></span>
-                <div id="tb-cd2" class="w-[66px] h-[54px] rounded-xl bg-sky-50 border-2 border-dashed border-sky-200 text-sky-600 text-2xl font-black flex items-center justify-center">?</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 約分パネル -->
-          <div id="panel-yakubun" class="hidden w-full flex flex-col items-center justify-center gap-4">
-            <div class="flex items-center justify-center gap-4 flex-wrap">
-              <div class="frac text-emerald-600 min-w-[54px]">
-                <span id="yb-n" class="text-4xl font-black">6</span>
-                <span class="frac-bar !bg-emerald-500"></span>
-                <span id="yb-d" class="text-4xl font-black">9</span>
-              </div>
-              <div class="flex flex-col items-center gap-1">
-                <span class="text-xs font-black text-emerald-700">÷</span>
-                <div id="yb-g" class="in-box is-empty w-[54px] h-[48px] text-2xl" data-field="y_g"></div>
-              </div>
-              <span class="text-2xl font-black text-slate-400">＝</span>
-              <div class="frac min-w-[66px]">
-                <div id="yb-an" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="y_n"></div>
-                <span class="frac-bar"></span>
-                <div id="yb-ad" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="y_d"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- たし算・ひき算パネル -->
-          <div id="panel-calc" class="hidden w-full flex flex-col items-center justify-center gap-4">
-            <div class="flex items-center justify-center gap-3 flex-wrap">
-              <div class="frac text-pink-500 min-w-[42px]">
-                <span id="c-n1" class="text-3xl font-black">1</span>
-                <span class="frac-bar frac-bar-pink"></span>
-                <span id="c-d1" class="text-3xl font-black">2</span>
-              </div>
-              <span id="c-op" class="text-2xl font-black text-slate-500">＋</span>
-              <div class="frac text-amber-500 min-w-[42px]">
-                <span id="c-n2" class="text-3xl font-black">1</span>
-                <span class="frac-bar frac-bar-amber"></span>
-                <span id="c-d2" class="text-3xl font-black">3</span>
-              </div>
-              <span class="text-2xl font-black text-slate-400">＝</span>
-              <div class="frac min-w-[60px]">
-                <div id="c-t1n" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_t1n"></div>
-                <span class="frac-bar"></span>
-                <div id="c-cd" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_cd"></div>
-              </div>
-              <span id="c-op2" class="text-xl font-black text-slate-500">＋</span>
-              <div class="frac min-w-[60px]">
-                <div id="c-t2n" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_t2n"></div>
-                <span class="frac-bar"></span>
-                <div id="c-cd2" class="w-[60px] h-[50px] rounded-xl bg-sky-50 border-2 border-dashed border-sky-200 text-sky-600 text-xl font-black flex items-center justify-center">?</div>
-              </div>
-            </div>
-            <div class="flex items-center justify-center gap-3 flex-wrap">
-              <span class="text-2xl font-black text-slate-400">＝</span>
-              <div class="frac min-w-[62px]">
-                <div id="c-rn" class="in-box is-empty w-[62px] h-[50px] text-xl" data-field="c_rn"></div>
-                <span class="frac-bar"></span>
-                <div id="c-rd" class="w-[62px] h-[50px] rounded-xl bg-sky-50 border-2 border-dashed border-sky-200 text-sky-600 text-xl font-black flex items-center justify-center">?</div>
-              </div>
-              <div id="c-fin-wrap" class="hidden flex items-center gap-2">
-                <span class="text-2xl font-black text-slate-400">＝</span>
-                <div class="frac min-w-[60px]">
-                  <div id="c-fn" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_fn"></div>
-                  <span class="frac-bar"></span>
-                  <div id="c-fd" class="in-box is-empty w-[60px] h-[50px] text-xl" data-field="c_fd"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3つの数の計算パネル -->
-          <div id="panel-three" class="hidden w-full flex flex-col items-center justify-center gap-4">
-            <div class="flex items-center justify-center gap-2.5 flex-wrap">
-              <div class="frac text-pink-500 min-w-[38px]">
-                <span id="th-f1n" class="text-3xl font-black">1</span>
-                <span class="frac-bar frac-bar-pink"></span>
-                <span id="th-f1d" class="text-3xl font-black">2</span>
-              </div>
-              <span id="th-op1" class="text-2xl font-black text-slate-500">＋</span>
-              <div class="frac text-amber-500 min-w-[38px]">
-                <span id="th-f2n" class="text-3xl font-black">2</span>
-                <span class="frac-bar frac-bar-amber"></span>
-                <span id="th-f2d" class="text-3xl font-black">3</span>
-              </div>
-              <span id="th-op2" class="text-2xl font-black text-slate-500">＋</span>
-              <div class="frac text-indigo-500 min-w-[38px]">
-                <span id="th-f3n" class="text-3xl font-black">1</span>
-                <span class="frac-bar !bg-indigo-400"></span>
-                <span id="th-f3d" class="text-3xl font-black">4</span>
-              </div>
-            </div>
-            <div class="flex items-center justify-center gap-2 flex-wrap">
-              <span class="text-xl font-black text-slate-400">＝</span>
-              <div class="frac min-w-[54px]">
-                <div id="th-t1n" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_t1n"></div>
-                <span class="frac-bar"></span>
-                <div id="th-cd" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_cd"></div>
-              </div>
-              <span id="th-op1b" class="text-lg font-black text-slate-500">＋</span>
-              <div class="frac min-w-[54px]">
-                <div id="th-t2n" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_t2n"></div>
-                <span class="frac-bar"></span>
-                <div id="th-cd2" class="w-[54px] h-[46px] rounded-xl bg-indigo-50 border-2 border-dashed border-indigo-200 text-indigo-600 text-lg font-black flex items-center justify-center">?</div>
-              </div>
-              <span id="th-op2b" class="text-lg font-black text-slate-500">＋</span>
-              <div class="frac min-w-[54px]">
-                <div id="th-t3n" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_t3n"></div>
-                <span class="frac-bar"></span>
-                <div id="th-cd3" class="w-[54px] h-[46px] rounded-xl bg-indigo-50 border-2 border-dashed border-indigo-200 text-indigo-600 text-lg font-black flex items-center justify-center">?</div>
-              </div>
-              <span class="text-xl font-black text-slate-400">＝</span>
-              <div class="frac min-w-[56px]">
-                <div id="th-rn" class="in-box is-empty w-[56px] h-[46px] text-lg" data-field="th_rn"></div>
-                <span class="frac-bar"></span>
-                <div id="th-rd" class="w-[56px] h-[46px] rounded-xl bg-indigo-50 border-2 border-dashed border-indigo-200 text-indigo-600 text-lg font-black flex items-center justify-center">?</div>
-              </div>
-              <div id="th-fin-wrap" class="hidden flex items-center gap-2">
-                <span class="text-xl font-black text-slate-400">＝</span>
-                <div class="frac min-w-[54px]">
-                  <div id="th-fn" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_fn"></div>
-                  <span class="frac-bar"></span>
-                  <div id="th-fd" class="in-box is-empty w-[54px] h-[46px] text-lg" data-field="th_fd"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 帯分数の計算パネル -->
-          <div id="panel-mixed" class="hidden w-full flex flex-col items-center justify-center gap-4">
-            <div class="flex items-center justify-center gap-3 flex-wrap">
-              <div class="flex items-center gap-1">
-                <span id="mx-w1" class="text-3xl font-black text-pink-600">1</span>
-                <div class="frac text-pink-500 min-w-[36px]">
-                  <span id="mx-n1" class="text-2xl font-black">1</span>
-                  <span class="frac-bar frac-bar-pink"></span>
-                  <span id="mx-d1" class="text-2xl font-black">2</span>
-                </div>
-              </div>
-              <span id="mx-op" class="text-2xl font-black text-slate-500">＋</span>
-              <div class="flex items-center gap-1">
-                <span id="mx-w2" class="text-3xl font-black text-amber-600">1</span>
-                <div class="frac text-amber-500 min-w-[36px]">
-                  <span id="mx-n2" class="text-2xl font-black">1</span>
-                  <span class="frac-bar frac-bar-amber"></span>
-                  <span id="mx-d2" class="text-2xl font-black">3</span>
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center justify-center gap-2 flex-wrap">
-              <span class="text-xl font-black text-slate-400">＝</span>
-              <div class="frac min-w-[58px]">
-                <div id="mx-t1n" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_t1n"></div>
-                <span class="frac-bar"></span>
-                <div id="mx-cd" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_cd"></div>
-              </div>
-              <span id="mx-op2" class="text-lg font-black text-slate-500">＋</span>
-              <div class="frac min-w-[58px]">
-                <div id="mx-t2n" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_t2n"></div>
-                <span class="frac-bar"></span>
-                <div id="mx-cd2" class="w-[58px] h-[48px] rounded-xl bg-rose-50 border-2 border-dashed border-rose-200 text-rose-600 text-lg font-black flex items-center justify-center">?</div>
-              </div>
-              <span class="text-xl font-black text-slate-400">＝</span>
-              <div class="frac min-w-[60px]">
-                <div id="mx-rn" class="in-box is-empty w-[60px] h-[48px] text-lg" data-field="mx_rn"></div>
-                <span class="frac-bar"></span>
-                <div id="mx-rd" class="w-[60px] h-[48px] rounded-xl bg-rose-50 border-2 border-dashed border-rose-200 text-rose-600 text-lg font-black flex items-center justify-center">?</div>
-              </div>
-              <div id="mx-fin-wrap" class="hidden flex items-center gap-2">
-                <span class="text-xl font-black text-slate-400">＝</span>
-                <div class="frac min-w-[58px]">
-                  <div id="mx-fn" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_fn"></div>
-                  <span class="frac-bar"></span>
-                  <div id="mx-fd" class="in-box is-empty w-[58px] h-[48px] text-lg" data-field="mx_fd"></div>
-                </div>
-              </div>
-            </div>
+            <h1 class="text-4xl font-black text-slate-800 tracking-wider" style="text-shadow: 2px 2px 0 #fff, 4px 4px 0 rgba(251,191,36,0.4);">
+              通分 約分 いい気分
+            </h1>
           </div>
         </div>
 
-        <!-- 数字キーパッド -->
-        <div class="bg-white rounded-3xl border-2 border-slate-100 shadow-sm p-3">
-          <div class="grid grid-cols-6 gap-2">
-            <button data-key="1" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">1</button>
-            <button data-key="2" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">2</button>
-            <button data-key="3" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">3</button>
-            <button data-key="4" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">4</button>
-            <button data-key="5" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">5</button>
-            <button data-key="BS" class="keypad-btn btn-pop h-12 rounded-2xl bg-rose-100 hover:bg-rose-200 text-sm font-black text-rose-700">けす</button>
-            <button data-key="6" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">6</button>
-            <button data-key="7" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">7</button>
-            <button data-key="8" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">8</button>
-            <button data-key="9" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">9</button>
-            <button data-key="0" class="keypad-btn btn-pop h-12 rounded-2xl bg-slate-100 hover:bg-sky-100 text-xl font-black text-slate-800">0</button>
-            <button data-key="CLR" class="keypad-btn btn-pop h-12 rounded-2xl bg-amber-100 hover:bg-amber-200 text-xs font-black text-amber-800">全消去</button>
+        <!-- 黄色枠の2カラムカード -->
+        <div class="w-full max-w-5xl bg-white/95 rounded-3xl shadow-xl border-4 border-amber-300 p-5 grid grid-cols-12 gap-5">
+          <!-- 左カラム：コース選択 -->
+          <div class="col-span-7 flex flex-col justify-between border-r-2 border-dashed border-slate-200 pr-5">
+            <div>
+              <h2 class="text-base font-black text-slate-700 flex items-center gap-2 mb-3">
+                <span class="bg-emerald-500 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">1</span>
+                コースを 1つ えらぼう
+              </h2>
+
+              <div class="grid grid-cols-2 gap-2.5 mb-3">
+                <button data-mode="tsubun" class="mode-card btn-pop bg-emerald-50 rounded-2xl h-[76px] px-3 border-[3px] border-emerald-400 shadow-md flex items-center justify-center gap-2 text-left transition">
+                  <span class="text-2xl shrink-0">🔀</span>
+                  <div class="flex flex-col">
+                    <span class="text-sm font-black text-slate-800 whitespace-nowrap">通分</span>
+                    <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">分母をそろえる</span>
+                  </div>
+                </button>
+                <button data-mode="yakubun" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left transition">
+                  <span class="text-2xl shrink-0">✂️</span>
+                  <div class="flex flex-col">
+                    <span class="text-sm font-black text-slate-800 whitespace-nowrap">約分</span>
+                    <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">小さくかんたんにする</span>
+                  </div>
+                </button>
+                <button data-mode="add" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left transition">
+                  <span class="text-2xl text-pink-500 font-black shrink-0">＋</span>
+                  <div class="flex flex-col">
+                    <span class="text-sm font-black text-slate-800 whitespace-nowrap">通分のたし算</span>
+                    <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">そろえてたす</span>
+                  </div>
+                </button>
+                <button data-mode="sub" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left transition">
+                  <span class="text-2xl text-amber-500 font-black shrink-0">－</span>
+                  <div class="flex flex-col">
+                    <span class="text-sm font-black text-slate-800 whitespace-nowrap">通分のひき算</span>
+                    <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">そろえてひく</span>
+                  </div>
+                </button>
+                <button data-mode="three" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left transition">
+                  <span class="text-2xl text-indigo-500 font-black shrink-0">③</span>
+                  <div class="flex flex-col">
+                    <span class="text-sm font-black text-slate-800 whitespace-nowrap">3つの数の計算</span>
+                    <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">まとめて通分</span>
+                  </div>
+                </button>
+                <button data-mode="mixed" class="mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left transition">
+                  <span class="text-2xl text-teal-500 font-black shrink-0">1½</span>
+                  <div class="flex flex-col">
+                    <span class="text-sm font-black text-slate-800 whitespace-nowrap">帯分数の計算</span>
+                    <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">仮分数にして計算</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- 通分・約分モード時の案内 -->
+            <div id="home-tsubun-note" class="bg-emerald-50/70 border-2 border-emerald-200 rounded-2xl p-3 text-xs font-bold text-emerald-900">
+              💡 最小公倍数をみつけて、①そろえる分母 → ②左の×○ → ③左の分子 → ④右の×○ → ⑤右の分子 の順に入力しよう！
+            </div>
+
+            <!-- たし算・ひき算モード時のサブ設定 -->
+            <div id="home-sub-options" class="hidden bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 space-y-2.5">
+              <div>
+                <div class="text-[11px] font-black text-slate-500 mb-1">約分の設定</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button data-reduce="none" class="opt-reduce btn-pop py-1.5 rounded-xl font-black text-xs border-2 bg-sky-500 text-white border-sky-600 shadow-sm">約分なし</button>
+                  <button data-reduce="yes" class="opt-reduce btn-pop py-1.5 rounded-xl font-black text-xs border-2 bg-white text-slate-600 border-slate-200 hover:bg-slate-100">約分あり</button>
+                  <button data-reduce="mix" class="opt-reduce btn-pop py-1.5 rounded-xl font-black text-xs border-2 bg-white text-slate-600 border-slate-200 hover:bg-slate-100">ミックス</button>
+                </div>
+              </div>
+              <div id="sub-frac-type-wrap" class="hidden">
+                <div class="text-[11px] font-black text-slate-500 mb-1">1をこえる答えの表し方</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button data-ftype="improper" class="opt-ftype btn-pop py-1.5 rounded-xl font-black text-xs border-2 bg-pink-500 text-white border-pink-600 shadow-sm">仮分数</button>
+                  <button data-ftype="mixed" class="opt-ftype btn-pop py-1.5 rounded-xl font-black text-xs border-2 bg-white text-slate-600 border-slate-200 hover:bg-slate-100">帯分数</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右カラム：あそびかた選択 -->
+          <div class="col-span-5 flex flex-col justify-between gap-3">
+            <h2 class="text-base font-black text-slate-700 flex items-center gap-2">
+              <span class="bg-sky-500 text-white w-6 h-6 rounded-full inline-flex items-center justify-center text-xs">2</span>
+              あそびかた を えらぼう
+            </h2>
+
+            <!-- 1人モード -->
+            <div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-black text-emerald-900 text-base">✏️ 1人モード</span>
+                <span class="text-[10px] font-black bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full">180秒チャレンジ</span>
+              </div>
+              <p class="text-[11px] font-bold text-slate-600 mb-2.5">
+                1問10pt！3問クリアごとにボーナス100pt＆残り秒数も得点になるよ！
+              </p>
+              <button id="home-solo-btn" class="btn-pop w-full py-2.5 bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 text-white font-black text-base rounded-xl shadow-[0_3px_0_#047857]">
+                1人で スタート！
+              </button>
+            </div>
+
+            <!-- 通信対戦モード -->
+            <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-black text-sky-900 text-base">⚡ 通信対戦モード</span>
+                <span class="text-[10px] font-black bg-sky-200 text-sky-900 px-2 py-0.5 rounded-full">5回勝負・早解き</span>
+              </div>
+              <p class="text-[11px] font-bold text-slate-600 mb-2.5">
+                4けたの合言葉でリアルタイム対戦！CPU練習対戦もできるよ。
+              </p>
+              <button id="home-battle-btn" class="btn-pop w-full py-2.5 bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-500 hover:to-blue-700 text-white font-black text-base rounded-xl shadow-[0_3px_0_#1D4ED8]">
+                2人で 対戦する！
+              </button>
+            </div>
           </div>
         </div>
       </section>
-    </div>
-  </main>
 
-  <!-- ヒントモーダル -->
-  <div id="modal-hint" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-40">
-    <div class="bg-white rounded-3xl shadow-2xl border-2 border-amber-200 w-full max-w-lg p-5 flex flex-col gap-4 animate-pop">
-      <div class="flex items-center justify-between">
-        <h3 id="hint-modal-title" class="text-lg font-black text-slate-800">倍数ヒント</h3>
-        <button id="hint-close-btn" class="btn-pop px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-black">とじる</button>
+      <!-- =========================================
+           2. 通信対戦ロビー画面（4けたの合言葉マッチング）
+           ========================================= -->
+      <section id="view-lobby" class="hidden w-full h-full flex flex-col items-center justify-center px-6 pb-4">
+        <div class="w-full max-w-3xl bg-white/95 rounded-3xl shadow-xl border-4 border-sky-400 p-6 text-center">
+          <h2 class="text-2xl font-black text-slate-800 mb-1">⚡ 4けたの合言葉で 通信対戦</h2>
+          <p class="text-xs font-bold text-slate-500 mb-4">
+            2台のパソコンで同じ「4けたの数字」を入れると対戦が始まります（5回勝負）
+          </p>
+
+          <!-- 対戦モード切替 -->
+          <div class="flex items-center justify-center gap-2 mb-4 flex-wrap">
+            <button data-lmode="tsubun" class="lobby-mode-btn btn-pop px-3 py-1 rounded-full text-xs font-black border-2 bg-sky-500 text-white border-sky-600">通分</button>
+            <button data-lmode="yakubun" class="lobby-mode-btn btn-pop px-3 py-1 rounded-full text-xs font-black border-2 bg-slate-50 text-slate-600 border-slate-200">約分</button>
+            <button data-lmode="add" class="lobby-mode-btn btn-pop px-3 py-1 rounded-full text-xs font-black border-2 bg-slate-50 text-slate-600 border-slate-200">通分のたし算</button>
+            <button data-lmode="sub" class="lobby-mode-btn btn-pop px-3 py-1 rounded-full text-xs font-black border-2 bg-slate-50 text-slate-600 border-slate-200">通分のひき算</button>
+            <button data-lmode="three" class="lobby-mode-btn btn-pop px-3 py-1 rounded-full text-xs font-black border-2 bg-slate-50 text-slate-600 border-slate-200">3つの数の計算</button>
+            <button data-lmode="mixed" class="lobby-mode-btn btn-pop px-3 py-1 rounded-full text-xs font-black border-2 bg-slate-50 text-slate-600 border-slate-200">帯分数の計算</button>
+            <span id="lobby-settings-badge" class="text-[11px] font-black text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full">通分（5問）</span>
+          </div>
+
+          <div id="lobby-choice-area" class="grid grid-cols-2 gap-4 mb-4">
+            <!-- へやをつくる -->
+            <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-base font-black text-sky-800 mb-1">🏠 へやを つくる</div>
+                <p class="text-[11px] font-bold text-slate-600 mb-3">
+                  えらんだ設定で新しい合言葉を発行します
+                </p>
+              </div>
+              <button id="create-room-btn" class="btn-pop w-full py-2.5 bg-sky-500 hover:bg-sky-600 text-white font-black rounded-xl shadow-[0_3px_0_#0284C7]">
+                合言葉を つくる
+              </button>
+            </div>
+
+            <!-- へやにはいる -->
+            <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-base font-black text-emerald-800 mb-1">🚪 へやに はいる</div>
+                <input id="join-room-input" type="text" inputmode="numeric" maxlength="4" placeholder="例: 1234"
+                  class="w-full text-center text-2xl font-black tracking-widest py-1.5 mb-2.5 rounded-xl border-2 border-emerald-400 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </div>
+              <button id="join-room-btn" class="btn-pop w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-black rounded-xl shadow-[0_3px_0_#059669]">
+                この合言葉で 参加！
+              </button>
+            </div>
+          </div>
+
+          <!-- 待機中表示 -->
+          <div id="lobby-waiting-area" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 mb-4">
+            <div class="text-xs font-extrabold text-amber-800">相手にこの合言葉を教えてね！</div>
+            <div id="created-room-code" class="text-4xl font-black text-slate-800 tracking-[0.25em] my-2 bg-white inline-block px-7 py-2 rounded-2xl border-2 border-amber-300 shadow-inner">
+              ----
+            </div>
+            <div class="flex items-center justify-center gap-2 text-sky-700 font-black text-sm mt-1">
+              <span class="animate-spin inline-block">⏳</span>
+              <span>対戦相手が入ってくるのを待っています...</span>
+            </div>
+          </div>
+
+          <!-- 通信状態バッジ＆メッセージ -->
+          <div class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-600 bg-slate-100 border border-slate-200 rounded-full py-1 px-3 mb-2">
+            <span id="net-status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="net-status-text">通信サーバーに接続中...</span>
+          </div>
+          <div id="lobby-message" class="hidden text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl py-1.5 px-3 mb-2"></div>
+
+          <div class="flex items-center justify-center gap-3 pt-2 border-t border-slate-100">
+            <button id="cpu-battle-btn" class="btn-pop px-5 py-2 bg-purple-100 hover:bg-purple-200 text-purple-800 font-black text-sm rounded-xl border-2 border-purple-200">
+              🤖 1人で練習対戦（CPUと対戦テスト）
+            </button>
+            <button id="lobby-back-btn" class="btn-pop px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-sm rounded-xl border-2 border-slate-200">
+              ← トップへもどる
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================
+           3. ゲーム画面（添付2・3枚目と同じ3エリア構成＋下部一列テンキー）
+           ========================================= -->
+      <section id="view-game" class="hidden w-full h-full flex flex-col justify-between px-4 pb-3 pt-1 gap-2 relative">
+
+        <!-- 中央プレイエリア -->
+        <div class="flex-1 min-h-0 flex items-center justify-center gap-4 relative">
+
+          <!-- 左端：通分・約分のすすめかたガイド -->
+          <aside class="w-52 bg-white/95 rounded-3xl border-[3px] border-emerald-400 p-3.5 shadow-lg self-start mt-1 shrink-0">
+            <div class="text-sm font-black text-emerald-800 border-b-2 border-emerald-200 pb-1.5 mb-2 flex items-center gap-1.5">
+              <span id="guide-title">✏️ 通分のすすめかた</span>
+            </div>
+            <ul id="guide-list" class="space-y-1.5 text-xs font-black">
+              <li id="guide-step-1" class="px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 border-2 border-amber-400 flex items-center justify-between">
+                <span>① 分母をそろえる</span>
+              </li>
+              <li id="guide-step-2" class="px-2.5 py-1.5 rounded-xl bg-slate-50 text-slate-400 flex items-center justify-between">
+                <span>② 何倍するか</span>
+              </li>
+              <li id="guide-step-3" class="px-2.5 py-1.5 rounded-xl bg-slate-50 text-slate-400 flex items-center justify-between">
+                <span>③ 分子をそろえる</span>
+              </li>
+              <li id="guide-step-4" class="px-2.5 py-1.5 rounded-xl bg-slate-50 text-slate-400 flex items-center justify-between">
+                <span>④ 答えを完成</span>
+              </li>
+            </ul>
+            <div id="guide-hint-box" class="mt-2.5 bg-sky-50 border-2 border-sky-200 rounded-2xl p-2 text-[11px] font-extrabold text-sky-900 leading-relaxed">
+              光っている枠に数字を入れてね！
+            </div>
+            <button id="hint-btn" class="btn-pop mt-2.5 w-full py-2 bg-amber-300 hover:bg-amber-200 text-amber-950 font-black text-xs rounded-xl border-2 border-amber-400 shadow-[0_3px_0_#D97706] flex items-center justify-center gap-1">
+              <span>💡</span> <span id="hint-btn-label">倍数ヒントを見る</span>
+            </button>
+          </aside>
+
+          <!-- 中央：メインボード -->
+          <div class="flex-1 min-w-0 h-full bg-white rounded-3xl shadow-xl border-4 border-slate-300 flex flex-col justify-between p-3 relative overflow-hidden">
+
+            <!-- フィードバックバー -->
+            <div id="feedback-bar" class="h-10 shrink-0 bg-slate-50 rounded-2xl border-2 border-slate-200 px-3.5 flex items-center gap-2 overflow-hidden">
+              <span id="fb-icon" class="text-lg shrink-0">✏️</span>
+              <span id="fb-text" class="text-xs font-bold text-slate-600 truncate">
+                ①そろえる分母 → ②左の×○ → ③左の分子 → ④右の×○ → ⑤右の分子 の順に入るよ！
+              </span>
+              <span id="active-label" class="ml-auto text-[10px] font-black text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full shrink-0">
+                ① そろえる分母
+              </span>
+            </div>
+
+            <!-- 正解時の大きな赤○オーバーレイ -->
+            <div id="my-red-maru" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none z-30">
+              <svg width="260" height="260" viewBox="0 0 340 340" class="overflow-visible">
+                <circle cx="170" cy="170" r="135" fill="none" stroke="#ef4444" stroke-width="22" stroke-linecap="round" class="red-maru-path" />
+              </svg>
+              <div id="my-maru-label" class="absolute bottom-8 bg-red-600 text-white font-black text-xl px-6 py-1.5 rounded-full shadow-lg animate-pop">
+                大正解！
+              </div>
+            </div>
+
+            <!-- 【通分モード】添付画像と同一レイアウト -->
+            <div id="panel-tsubun" class="flex-1 min-h-0 flex flex-col justify-center gap-1.5 px-2 pt-3">
+
+              <!-- トップバー：ステップ1 そろえる分母は？ -->
+              <div class="bg-[#F2F8FF] rounded-2xl py-2 px-5 border-2 border-[#DCEBFF] flex items-center justify-center gap-3 mb-1">
+                <span class="bg-[#E0E7FF] text-[#4338CA] font-black text-xs px-3 py-1 rounded-full">
+                  ステップ1
+                </span>
+                <span class="font-black text-slate-700 text-base">そろえる分母は？</span>
+                <div id="tb-common-den" class="in-box is-empty w-[76px] h-[50px] text-2xl" data-field="t_cd"></div>
+                <span class="text-xs font-bold text-slate-400">（2つの分母に入るよ）</span>
+              </div>
+
+              <!-- ボトムエリア：左右の分数カード＋「と」バッジ -->
+              <div class="flex items-center justify-center gap-4 min-h-0 py-1">
+                <!-- 左カード（ピンク枠） -->
+                <div class="bg-white rounded-3xl border-[3px] border-[#FDE2E8] shadow-sm px-5 py-3 flex items-center justify-center gap-4 flex-1 max-w-[320px] h-full max-h-[190px]">
+                  <div class="frac text-[#EC4899] min-w-[44px]">
+                    <span id="tb-f1-num" class="text-4xl font-black leading-none">3</span>
+                    <span class="frac-bar frac-bar-pink"></span>
+                    <span id="tb-f1-den" class="text-4xl font-black leading-none">4</span>
+                  </div>
+                  <div class="flex flex-col items-center gap-2">
+                    <div id="tb-m1-top" class="mult-badge" data-field="t_m1">×?</div>
+                    <span class="text-2xl font-black text-slate-400 leading-none">＝</span>
+                    <div id="tb-m1-bot" class="mult-badge" data-field="t_m1">×?</div>
+                  </div>
+                  <div class="frac min-w-[70px]">
+                    <div id="tb-a1-num" class="in-box is-empty w-[68px] h-[52px] text-2xl" data-field="t_n1"></div>
+                    <span class="frac-bar !bg-slate-600"></span>
+                    <div id="tb-a1-den" class="w-[68px] h-[50px] rounded-xl bg-[#EEF2FF] border-2 border-dashed border-[#C7D2FE] text-[#4338CA] text-2xl font-black flex items-center justify-center">
+                      ?
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 中央「と」バッジ -->
+                <div class="w-10 h-10 rounded-full bg-slate-50 border-2 border-slate-200 shadow-sm flex items-center justify-center font-black text-slate-500 text-base shrink-0">
+                  と
+                </div>
+
+                <!-- 右カード（オレンジ枠） -->
+                <div class="bg-white rounded-3xl border-[3px] border-[#FEF3C7] shadow-sm px-5 py-3 flex items-center justify-center gap-4 flex-1 max-w-[320px] h-full max-h-[190px]">
+                  <div class="frac text-[#F59E0B] min-w-[44px]">
+                    <span id="tb-f2-num" class="text-4xl font-black leading-none">2</span>
+                    <span class="frac-bar frac-bar-amber"></span>
+                    <span id="tb-f2-den" class="text-4xl font-black leading-none">3</span>
+                  </div>
+                  <div class="flex flex-col items-center gap-2">
+                    <div id="tb-m2-top" class="mult-badge" data-field="t_m2">×?</div>
+                    <span class="text-2xl font-black text-slate-400 leading-none">＝</span>
+                    <div id="tb-m2-bot" class="mult-badge" data-field="t_m2">×?</div>
+                  </div>
+                  <div class="frac min-w-[70px]">
+                    <div id="tb-a2-num" class="in-box is-empty w-[68px] h-[52px] text-2xl" data-field="t_n2"></div>
+                    <span class="frac-bar !bg-slate-600"></span>
+                    <div id="tb-a2-den" class="w-[68px] h-[50px] rounded-xl bg-[#EEF2FF] border-2 border-dashed border-[#C7D2FE] text-[#4338CA] text-2xl font-black flex items-center justify-center">
+                      ?
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 【約分モード】最大公約数でわって簡単にするレイアウト -->
+            <div id="panel-yakubun" class="hidden flex-1 min-h-0 flex flex-col justify-center items-center gap-4 px-2">
+              <div class="bg-purple-50 rounded-3xl border-[3px] border-purple-200 shadow-sm px-8 py-6 flex items-center justify-center gap-6">
+                <div class="frac text-purple-600 min-w-[54px]">
+                  <span id="yb-n" class="text-5xl font-black leading-none">6</span>
+                  <span class="frac-bar !bg-purple-400"></span>
+                  <span id="yb-d" class="text-5xl font-black leading-none">8</span>
+                </div>
+                <div class="flex flex-col items-center gap-2">
+                  <div id="yb-g-top" class="mult-badge" data-field="y_g">÷?</div>
+                  <span class="text-3xl font-black text-slate-400 leading-none">＝</span>
+                  <div id="yb-g-bot" class="mult-badge" data-field="y_g">÷?</div>
+                </div>
+                <div class="frac min-w-[76px]">
+                  <div id="yb-an" class="in-box is-empty w-[74px] h-[56px] text-3xl" data-field="y_n"></div>
+                  <span class="frac-bar !bg-slate-600"></span>
+                  <div id="yb-ad" class="in-box is-empty w-[74px] h-[56px] text-3xl" data-field="y_d"></div>
+                </div>
+              </div>
+              <p class="text-xs font-bold text-purple-700 bg-purple-50 px-4 py-1.5 rounded-full border border-purple-200">
+                ① われるいちばん大きい数（最大公約数） → ② 分母 → ③ 分子 の順に入れてね！
+              </p>
+            </div>
+
+            <!-- 【たし算・ひき算モード】A案 ステップ入力レイアウト -->
+            <div id="panel-calc" class="hidden flex-1 min-h-0 flex flex-col justify-center gap-3 px-2">
+              <div class="bg-white rounded-3xl border-2 border-slate-100 shadow-sm px-4 py-8 flex items-center justify-center gap-3 flex-wrap">
+                <div class="flex items-center gap-1">
+                  <span id="c-f1-w" class="hidden text-4xl font-black text-pink-500 leading-none"></span>
+                  <div class="frac text-pink-500 min-w-[42px]">
+                    <span id="c-f1-n" class="text-4xl font-black leading-none">1</span>
+                    <span class="frac-bar frac-bar-pink"></span>
+                    <span id="c-f1-d" class="text-4xl font-black leading-none">2</span>
+                  </div>
+                </div>
+                <span id="c-op" class="text-3xl font-black text-slate-500">＋</span>
+                <div class="flex items-center gap-1">
+                  <span id="c-f2-w" class="hidden text-4xl font-black text-amber-500 leading-none"></span>
+                  <div class="frac text-amber-500 min-w-[42px]">
+                    <span id="c-f2-n" class="text-4xl font-black leading-none">1</span>
+                    <span class="frac-bar frac-bar-amber"></span>
+                    <span id="c-f2-d" class="text-4xl font-black leading-none">3</span>
+                  </div>
+                </div>
+                <span id="c-f3-op-wrap" class="hidden text-3xl font-black text-slate-500">＋</span>
+                <div id="c-f3-wrap" class="hidden frac text-teal-500 min-w-[42px]">
+                  <span id="c-f3-n" class="text-4xl font-black leading-none">1</span>
+                  <span class="frac-bar !bg-teal-400"></span>
+                  <span id="c-f3-d" class="text-4xl font-black leading-none">4</span>
+                </div>
+                <span class="text-3xl font-black text-slate-400">＝</span>
+                <div id="c-imp-wrap" class="hidden flex items-center gap-2.5">
+                  <div class="frac min-w-[64px]">
+                    <div id="c-i1-n" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_i1n"></div>
+                    <span class="frac-bar"></span>
+                    <div id="c-i1-d" class="w-[64px] h-[54px] rounded-xl bg-pink-50 border-2 border-dashed border-pink-200 text-pink-600 text-2xl font-black flex items-center justify-center">?</div>
+                  </div>
+                  <span id="c-imp-op" class="text-2xl font-black text-slate-500">＋</span>
+                  <div class="frac min-w-[64px]">
+                    <div id="c-i2-n" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_i2n"></div>
+                    <span class="frac-bar"></span>
+                    <div id="c-i2-d" class="w-[64px] h-[54px] rounded-xl bg-amber-50 border-2 border-dashed border-amber-200 text-amber-600 text-2xl font-black flex items-center justify-center">?</div>
+                  </div>
+                  <span class="text-3xl font-black text-slate-400">＝</span>
+                </div>
+                <div class="frac min-w-[64px]">
+                  <div id="c-t1-n" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_t1n"></div>
+                  <span class="frac-bar"></span>
+                  <div id="c-t1-d" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_cd"></div>
+                </div>
+                <span id="c-op2" class="text-2xl font-black text-slate-500">＋</span>
+                <div class="frac min-w-[64px]">
+                  <div id="c-t2-n" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_t2n"></div>
+                  <span class="frac-bar"></span>
+                  <div id="c-t2-d" class="w-[64px] h-[54px] rounded-xl bg-indigo-50 border-2 border-dashed border-indigo-200 text-indigo-600 text-2xl font-black flex items-center justify-center">?</div>
+                </div>
+                <span id="c-t3-op-wrap" class="hidden text-2xl font-black text-slate-500">＋</span>
+                <div id="c-t3-wrap" class="hidden frac min-w-[64px]">
+                  <div id="c-t3-n" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_t3n"></div>
+                  <span class="frac-bar"></span>
+                  <div id="c-t3-d" class="w-[64px] h-[54px] rounded-xl bg-indigo-50 border-2 border-dashed border-indigo-200 text-indigo-600 text-2xl font-black flex items-center justify-center">?</div>
+                </div>
+                <span class="text-3xl font-black text-slate-400">＝</span>
+                <div class="frac min-w-[66px]">
+                  <div id="c-raw-n" class="in-box is-empty w-[66px] h-[54px] text-2xl" data-field="c_rn"></div>
+                  <span class="frac-bar"></span>
+                  <div id="c-raw-d" class="w-[66px] h-[54px] rounded-xl bg-indigo-50 border-2 border-dashed border-indigo-200 text-indigo-600 text-2xl font-black flex items-center justify-center">?</div>
+                </div>
+                <div id="c-final-wrap" class="hidden flex items-center gap-2.5">
+                  <!-- 約分＋帯分数の両方が必要なときだけ表示する「約分した仮分数」ステップ -->
+                  <div id="c-reduce-step-wrap" class="hidden flex items-center gap-2.5">
+                    <span class="text-3xl font-black text-slate-400">＝</span>
+                    <div class="frac min-w-[64px]">
+                      <div id="c-red-n" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_rdn"></div>
+                      <span class="frac-bar"></span>
+                      <div id="c-red-d" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_rdd"></div>
+                    </div>
+                  </div>
+                  <span class="text-3xl font-black text-slate-400">＝</span>
+                  <div id="c-final-whole-wrap" class="hidden flex items-center">
+                    <div id="c-fin-w" class="in-box is-empty w-[54px] h-[62px] text-2xl" data-field="c_fw"></div>
+                  </div>
+                  <div id="c-final-frac-wrap" class="frac min-w-[64px]">
+                    <div id="c-fin-n" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_fn"></div>
+                    <span class="frac-bar"></span>
+                    <div id="c-fin-d" class="in-box is-empty w-[64px] h-[54px] text-2xl" data-field="c_fd"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右端：通信対戦時のみ表示される「相手の画面」モニター（添付3枚目と同じダークネイビー枠） -->
+          <aside id="opp-monitor" class="hidden w-64 h-full bg-slate-800 rounded-3xl shadow-xl border-4 border-sky-400 p-3 flex flex-col justify-between text-white shrink-0">
+            <div class="flex items-center justify-between border-b border-slate-600 pb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="opp-title" class="font-black text-xs text-sky-300">相手の画面（緑★）</span>
+              </div>
+              <span id="opp-stars" class="text-emerald-400 text-xs font-black tracking-widest">☆☆☆☆☆</span>
+            </div>
+            <!-- 相手のリアルタイムミニ計算画面 -->
+            <div class="flex-1 bg-white rounded-2xl my-2 flex flex-col items-center justify-center p-2 text-slate-800 relative overflow-hidden">
+              <div id="opp-mini-board" class="w-full flex flex-col items-center justify-center gap-1.5">
+                <span class="text-xs font-bold text-slate-400">相手の画面を同期中...</span>
+              </div>
+              <!-- 相手の正解赤○ -->
+              <div id="opp-red-maru" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none bg-white/40">
+                <svg width="110" height="110" viewBox="0 0 340 340">
+                  <circle cx="170" cy="170" r="135" fill="none" stroke="#ef4444" stroke-width="28" stroke-linecap="round" class="red-maru-path" />
+                </svg>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 bg-slate-700 rounded-xl py-1.5 px-2.5">
+              <span id="opp-progress" class="text-[11px] font-extrabold text-slate-200 truncate">考えています...</span>
+              <span id="opp-step-badge" class="text-[10px] font-black text-sky-300 shrink-0">0 / 5</span>
+            </div>
+          </aside>
+        </div>
+
+        <!-- 下部：一列に並んだ数字パネル（1〜9・0・消す・面取り正方形の決定ボタン） -->
+        <div class="w-full shrink-0 flex items-center justify-center">
+          <div class="bg-white/95 border-2 border-slate-300 rounded-2xl px-4 py-2.5 shadow-lg flex items-center gap-2.5">
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="1">1</button>
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="2">2</button>
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="3">3</button>
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="4">4</button>
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="5">5</button>
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="6">6</button>
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="7">7</button>
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="8">8</button>
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="9">9</button>
+            <button class="num-key num-btn-row w-14 h-14 bg-white hover:bg-amber-50 text-slate-800 font-black text-2xl rounded-xl border-2 border-slate-300" data-key="0">0</button>
+
+            <div class="w-1.5"></div>
+
+            <button class="num-key num-btn-row px-4 h-14 bg-slate-200 hover:bg-slate-300 text-slate-700 font-black text-base rounded-xl border-2 border-slate-400 flex flex-col items-center justify-center leading-tight" data-key="back">
+              <span>消す</span>
+              <span class="text-[10px] font-bold text-slate-500">BS</span>
+            </button>
+
+            <button id="check-btn" class="chamfered-btn w-16 h-16 bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 text-white font-black text-base shadow-lg flex flex-col items-center justify-center leading-tight ml-1 cursor-pointer">
+              <span>決定</span>
+              <span class="text-[10px] font-bold opacity-90">Enter</span>
+            </button>
+
+            <button id="next-q-btn" class="hidden chamfered-btn w-16 h-16 bg-gradient-to-b from-sky-400 to-sky-600 hover:from-sky-500 hover:to-sky-700 text-white font-black text-xs shadow-lg flex flex-col items-center justify-center leading-tight ml-1 cursor-pointer">
+              <span>つぎへ</span>
+              <span class="text-[10px] font-bold opacity-90">Enter</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================
+           4. 結果画面（1人モード＆通信対戦共通）
+           ========================================= -->
+      <section id="view-result" class="hidden w-full h-full flex flex-col items-center justify-center px-6 pb-4">
+        <div class="w-full max-w-xl bg-white/95 rounded-3xl border-4 border-amber-300 shadow-xl p-7 text-center animate-pop">
+          <h2 id="res-title" class="text-3xl font-black text-slate-800 mb-5">5問チャレンジ おわり！</h2>
+
+          <!-- 1人モード結果 -->
+          <div id="res-solo-box" class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-5 mb-5">
+            <div class="text-sm font-bold text-amber-800 mb-1">とくてん</div>
+            <div class="text-5xl font-black text-amber-500 mb-2">
+              <span id="res-score">0</span> <span class="text-xl text-slate-600">pt</span>
+            </div>
+            <p id="res-comment" class="text-sm font-bold text-slate-600">よくがんばったね！</p>
+          </div>
+
+          <!-- 通信対戦モード結果 -->
+          <div id="res-battle-box" class="hidden grid grid-cols-2 gap-4 mb-5">
+            <div class="bg-red-50 border-2 border-red-200 rounded-2xl p-4">
+              <div class="text-xs font-black text-red-700 mb-1">あなた</div>
+              <div id="br-my-stars" class="text-xl text-red-500 font-black mb-1">★★★☆☆</div>
+              <div class="text-2xl font-black text-slate-800"><span id="br-my-wins">0</span> 勝</div>
+            </div>
+            <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4">
+              <div class="text-xs font-black text-emerald-700 mb-1">相手</div>
+              <div id="br-opp-stars" class="text-xl text-emerald-500 font-black mb-1">★★☆☆☆</div>
+              <div class="text-2xl font-black text-slate-800"><span id="br-opp-wins">0</span> 勝</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-center gap-3">
+            <button id="res-retry-btn" class="btn-pop px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-base rounded-2xl shadow-[0_3px_0_#059669]">
+              🔄 もういちど
+            </button>
+            <button id="res-home-btn" class="btn-pop px-6 py-3 bg-sky-500 hover:bg-sky-600 text-white font-black text-base rounded-2xl shadow-[0_3px_0_#0284C7]">
+              🏠 トップへもどる
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ヒントモーダル -->
+      <div id="hint-modal" class="hidden absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 z-40">
+        <div class="bg-white rounded-3xl p-5 border-4 border-amber-200 shadow-xl w-full max-w-lg animate-pop">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-black text-amber-600 flex items-center gap-1.5">
+              <span>💡</span> <span id="hint-modal-title">倍数（〇の段）ヒント</span>
+            </h3>
+            <button id="close-hint-btn" class="bg-slate-100 hover:bg-slate-200 text-slate-500 font-black text-xs px-3 py-1 rounded-xl">
+              とじる ✕
+            </button>
+          </div>
+          <p id="hint-modal-desc" class="text-xs font-bold text-slate-500 mb-3">
+            2つの分母の倍数で、いちばん最初にそろう数が <span class="text-emerald-600 font-black">最小公倍数</span> だよ！
+          </p>
+          <div id="hint-multiples" class="flex flex-col gap-2.5 bg-amber-50/70 p-3.5 rounded-2xl border-2 border-amber-100"></div>
+        </div>
       </div>
-      <p id="hint-modal-desc" class="text-xs sm:text-sm font-bold text-slate-600"></p>
-      <div id="hint-body" class="flex flex-col gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200"></div>
-    </div>
-  </div>
 
-  <!-- ステージクリアモーダル -->
-  <div id="modal-stage-clear" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-40">
-    <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-300 w-full max-w-sm p-6 text-center flex flex-col gap-4 animate-pop">
-      <div class="text-5xl">🎉</div>
-      <h3 class="text-2xl font-black text-slate-800">ステージクリア！</h3>
-      <p id="sc-desc" class="text-sm font-bold text-slate-600">3問すべて大正解！</p>
-      <button id="sc-next-btn" class="btn-pop w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-lg font-black shadow-lg">
-        つぎのステージへ！
-      </button>
-      <p class="text-[11px] font-bold text-slate-400">Enter / Space キーでもすすめるよ</p>
-    </div>
+      <!-- ステージクリア／2段階スコア加算モーダル（1人モード） -->
+      <div id="modal-stage-clear" class="hidden absolute inset-0 bg-slate-900/70 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-white rounded-3xl border-4 border-amber-400 p-6 text-center shadow-2xl animate-pop">
+          <div id="sc-badge" class="inline-block bg-amber-400 text-amber-950 font-black text-xs px-4 py-1 rounded-full mb-1.5">
+            🎉 ステージ 1 クリア！
+          </div>
+          <h2 id="sc-title" class="text-2xl font-black text-slate-800 mb-4">ステージクリア！</h2>
+
+          <div class="bg-slate-50 rounded-2xl border-2 border-slate-200 p-4 space-y-2.5 mb-4 text-left">
+            <div id="sc-step1-row" class="flex items-center justify-between py-2 px-3 rounded-xl bg-white border border-slate-200 transition-all duration-300">
+              <div>
+                <div class="font-black text-slate-700 text-sm">① せいかい＆ステージボーナス</div>
+                <div id="sc-step1-desc" class="text-[11px] font-bold text-slate-400">3問せいかい(30pt) ＋ ステージボーナス(100pt)</div>
+              </div>
+              <div class="text-xl font-black text-emerald-600 tabular-nums">
+                +<span id="sc-step1-val">0</span> pt
+              </div>
+            </div>
+
+            <div id="sc-step2-row" class="flex items-center justify-between py-2 px-3 rounded-xl bg-white border border-slate-200 opacity-40 transition-all duration-300">
+              <div>
+                <div class="font-black text-rose-600 text-sm">② 残り時間ボーナス！</div>
+                <div class="text-[11px] font-bold text-slate-500">
+                  残り <span id="sc-rem-sec" class="text-rose-600 font-black">0</span> びょう × 1pt
+                </div>
+              </div>
+              <div class="text-xl font-black text-rose-500 tabular-nums">
+                +<span id="sc-step2-val">0</span> pt
+              </div>
+            </div>
+
+            <div class="pt-2.5 border-t-2 border-dashed border-slate-300 flex items-center justify-between px-2">
+              <span class="font-black text-slate-800 text-lg">ごうけい スコア</span>
+              <div class="text-3xl font-black text-amber-500 tabular-nums">
+                <span id="sc-total-val">0</span> <span class="text-base text-slate-700">pt</span>
+              </div>
+            </div>
+          </div>
+
+          <button id="sc-next-btn" class="hidden btn-pop w-full py-3 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-black text-lg rounded-2xl shadow-lg">
+            つぎの ステージへ！ ▶
+          </button>
+        </div>
+      </div>
+
+      <!-- 合格証（ステージ5）・超合格証（ステージ10）モーダル -->
+      <div id="modal-certificate" class="hidden absolute inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-4">
+        <div id="cert-card" class="w-full max-w-xl rounded-3xl p-5 relative shadow-2xl border-8 transition-all bg-gradient-to-br from-pink-50 via-rose-50 to-pink-100 border-pink-300">
+          <div id="cert-corner-tl" class="absolute top-2.5 left-3 text-xl">🌸</div>
+          <div id="cert-corner-tr" class="absolute top-2.5 right-3 text-xl">🎀</div>
+          <div id="cert-corner-bl" class="absolute bottom-2.5 left-3 text-xl">✨</div>
+          <div id="cert-corner-br" class="absolute bottom-2.5 right-3 text-xl">🌸</div>
+
+          <div class="flex flex-col items-center text-center">
+            <div id="cert-ribbon" class="inline-flex items-center gap-2 bg-pink-500 text-white text-[11px] font-black px-4 py-1 rounded-full shadow-sm mb-1.5">
+              <span>🎀 通分・約分マスター認定 🎀</span>
+            </div>
+            <h2 id="cert-main-title" class="text-3xl font-black tracking-[0.25em] text-pink-600 mb-3">
+              合格証
+            </h2>
+
+            <div class="w-full max-w-sm flex items-end justify-center gap-2 mb-3 border-b-2 border-pink-400 pb-1">
+              <input id="cert-name-input" type="text" maxlength="16" placeholder="ここにおなまえを入れてね"
+                class="cert-name-input w-full text-center text-xl font-black text-slate-800 bg-white/80 focus:bg-white rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-pink-400 placeholder:text-slate-400 placeholder:text-sm">
+              <span class="text-lg font-black text-slate-700 shrink-0 pb-0.5">さん</span>
+            </div>
+
+            <p class="text-sm font-extrabold text-slate-700 leading-relaxed mb-3 px-2">
+              あなたは「通分 約分 いい気分」の<br>
+              <span id="cert-course-label" class="text-pink-600 font-black">【通分】</span>コースで<br>
+              みごと <span id="cert-stage-label" class="font-black text-base text-pink-700">ステージ5</span> までクリアしました！
+            </p>
+
+            <div class="w-full flex items-center justify-between bg-white/75 rounded-2xl px-4 py-2.5 border-2 border-pink-200">
+              <div class="text-left">
+                <div class="text-[11px] font-bold text-slate-500" id="cert-date-text">2026年12月30日</div>
+                <div class="text-base font-black text-slate-800">
+                  きろく：<span id="cert-score-text" class="text-xl text-pink-600">0</span> pt
+                </div>
+              </div>
+              <div id="cert-stamp" class="w-12 h-12 rounded-full border-4 border-rose-500 text-rose-600 font-black text-[10px] flex flex-col items-center justify-center leading-tight transform -rotate-12 bg-white shadow-sm">
+                <span>たいへん</span><span>よくでき</span><span>ました💮</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="cert-toast" class="hidden mt-2 bg-emerald-600 text-white text-xs font-black px-4 py-1 rounded-full shadow">
+          📸 賞状の画像をほぞんしました！
+        </div>
+
+        <div class="w-full max-w-xl mt-3 flex items-center justify-center gap-2.5 flex-wrap">
+          <button id="btn-download-cert" class="btn-pop px-4 py-2 bg-white hover:bg-slate-100 text-slate-800 font-black text-sm rounded-2xl shadow-lg border-2 border-slate-300 flex items-center gap-1.5">
+            <span>📷</span><span>しょうじょうを 保存</span>
+          </button>
+          <button id="btn-challenge-super" class="btn-pop px-5 py-2 bg-gradient-to-r from-amber-400 via-yellow-500 to-orange-500 text-slate-950 font-black text-sm rounded-2xl shadow-lg border-2 border-yellow-200">
+            👑 「超合格証」に挑戦する！ ▶
+          </button>
+          <button id="btn-cert-home" class="btn-pop px-5 py-2 bg-sky-500 hover:bg-sky-600 text-white font-black text-sm rounded-2xl shadow-lg">
+            🏠 はじめにもどる
+          </button>
+        </div>
+      </div>
+
+    </main>
   </div>
 
   <script>
-    const $ = id => document.getElementById(id);
-    const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; };
-    const lcm = (a, b) => Math.abs(a * b) / gcd(a, b);
-    const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-
-    const MODE_NAMES = {
-      tsubun: '通分',
-      yakubun: '約分',
-      add: '通分のたし算',
-      sub: '通分のひき算',
-      three: '3つの数の計算',
-      mixed: '帯分数の計算'
+    // ==========================================
+    // 効果音 (Web Audio API) & ユーティリティ
+    // ==========================================
+    let soundOn = true;
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playTone(freq, dur, type = 'sine', vol = 0.08, delay = 0) {
+      if (!soundOn) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const t = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur);
+    }
+    const sfx = {
+      tap: () => playTone(640, 0.06, 'sine', 0.06),
+      correct: () => {
+        playTone(523.25, 0.12, 'triangle', 0.1, 0);
+        playTone(659.25, 0.12, 'triangle', 0.1, 0.09);
+        playTone(783.99, 0.18, 'triangle', 0.12, 0.18);
+        playTone(1046.5, 0.25, 'triangle', 0.12, 0.27);
+      },
+      wrong: () => {
+        playTone(220, 0.15, 'sawtooth', 0.07, 0);
+        playTone(185, 0.2, 'sawtooth', 0.07, 0.12);
+      }
     };
 
-    const state = {
-      mode: 'tsubun',
-      stage: 1,
-      qIdx: 0,
-      score: 0,
-      questions: [],
-      inputs: {},
-      fieldOrder: [],
-      activeField: null,
-      solved: false
+    const gcd = (a, b) => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+    const lcm = (a, b) => (a && b ? Math.abs(a * b) / gcd(a, b) : 0);
+
+    // 紙吹雪エフェクト
+    function launchConfetti() {
+      const canvas = $('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#F472B6', '#FBBF24', '#34D399', '#60A5FA', '#A78BFA', '#FB923C'];
+      const pieces = Array.from({ length: 70 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * 120,
+        w: 8 + Math.random() * 8,
+        h: 6 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: 3 + Math.random() * 4,
+        vx: -2 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vr: -0.15 + Math.random() * 0.3
+      }));
+      let frame = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vr;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frame++;
+        if (frame < 90) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      draw();
+    }
+
+    // 倍数（〇の段）・約数ヒント描画
+    function renderHint() {
+      const q = currentQ();
+      const wrap = $('hint-multiples');
+      if (!q || !wrap) return;
+
+      if (state.mode === 'yakubun') {
+        $('hint-btn-label').textContent = '約数ヒントを見る';
+        $('hint-modal-title').textContent = '約数（われる数）ヒント';
+        $('hint-modal-desc').innerHTML = '分子と分母の両方をわれる数で、いちばん大きい数が <span class="text-emerald-600 font-black">最大公約数</span> だよ！';
+        const g = q.g || gcd(q.n1, q.d1);
+        const getDivisors = num => {
+          const divs = [];
+          for (let i = 1; i <= num; i++) if (num % i === 0) divs.push(i);
+          return divs;
+        };
+        const makeDivRow = (num, label, colorCls) => {
+          const divs = getDivisors(num);
+          const pills = divs.map(v => {
+            const isGcd = v === g;
+            return `<span class="inline-flex items-center justify-center min-w-[34px] h-8 px-1.5 rounded-lg font-black text-sm ${
+              isGcd ? 'bg-emerald-500 text-white shadow ring-2 ring-emerald-300 scale-105' : 'bg-white text-slate-600 border border-slate-200'
+            }">${v}</span>`;
+          }).join('');
+          return `<div class="flex items-center gap-2 flex-wrap"><span class="font-black text-xs px-2 py-1 rounded-lg ${colorCls} shrink-0">${label} ${num}の約数</span><div class="flex items-center gap-1.5 flex-wrap">${pills}</div></div>`;
+        };
+        wrap.innerHTML = makeDivRow(q.n1, '分子', 'bg-pink-100 text-pink-700') + makeDivRow(q.d1, '分母', 'bg-purple-100 text-purple-700');
+        return;
+      }
+
+      $('hint-btn-label').textContent = '倍数ヒントを見る';
+      $('hint-modal-title').textContent = '倍数（〇の段）ヒント';
+      $('hint-modal-desc').innerHTML = state.mode === 'three'
+        ? '3つの分母の倍数で、いちばん最初にそろう数が <span class="text-emerald-600 font-black">最小公倍数</span> だよ！'
+        : '2つの分母の倍数で、いちばん最初にそろう数が <span class="text-emerald-600 font-black">最小公倍数</span> だよ！';
+      const L = state.mode === 'three' ? lcm(lcm(q.d1, q.d2), q.d3) : lcm(q.d1, q.d2);
+      const makeRow = (den, colorCls) => {
+        const vals = [];
+        for (let i = 1; i <= 8; i++) vals.push(den * i);
+        const pills = vals.map(v => {
+          const isLcm = v === L;
+          return `<span class="inline-flex items-center justify-center min-w-[34px] h-8 px-1.5 rounded-lg font-black text-sm ${
+            isLcm ? 'bg-emerald-500 text-white shadow ring-2 ring-emerald-300 scale-105' : 'bg-white text-slate-600 border border-slate-200'
+          }">${v}</span>`;
+        }).join('');
+        return `<div class="flex items-center gap-2 flex-wrap"><span class="font-black text-xs px-2 py-1 rounded-lg ${colorCls} shrink-0">${den}の倍数</span><div class="flex items-center gap-1.5 flex-wrap">${pills}</div></div>`;
+      };
+      wrap.innerHTML = makeRow(q.d1, 'bg-pink-100 text-pink-700')
+        + makeRow(q.d2, 'bg-amber-100 text-amber-700')
+        + (state.mode === 'three' ? makeRow(q.d3, 'bg-teal-100 text-teal-700') : '');
+    }
+
+    // ロビー画面を開く
+    function openLobby() {
+      $('lobby-choice-area').classList.remove('hidden');
+      $('lobby-waiting-area').classList.add('hidden');
+      $('lobby-message').classList.add('hidden');
+      updateLobbyModeUI();
+      showView('view-lobby');
+    }
+
+    // 簡易通信ブリッジ（ローカル保存フォールバック付き）
+    window.NetBridge = {
+      userId: 'u_' + Math.random().toString(36).slice(2, 9),
+      _rooms: {},
+      async setRoom(id, data) { this._rooms[id] = { ...data }; },
+      async getRoom(id) {
+        const d = this._rooms[id];
+        return { exists: () => !!d, data: () => d || {} };
+      },
+      async updateRoom(id, patch) {
+        if (!this._rooms[id]) this._rooms[id] = {};
+        Object.assign(this._rooms[id], patch);
+      },
+      watchRoom() { return () => {}; }
     };
 
-    function buildQuestions(mode) {
-      if (mode === 'tsubun') {
-        return shuffle([
-          { n1: 1, d1: 2, n2: 1, d2: 3 },
-          { n1: 2, d1: 3, n2: 1, d2: 4 },
-          { n1: 3, d1: 4, n2: 1, d2: 6 },
-          { n1: 2, d1: 5, n2: 1, d2: 3 },
-          { n1: 5, d1: 6, n2: 3, d2: 4 },
-          { n1: 3, d1: 5, n2: 1, d2: 2 },
-          { n1: 1, d1: 4, n2: 2, d2: 5 },
-          { n1: 4, d1: 9, n2: 5, d2: 12 },
-          { n1: 3, d1: 8, n2: 5, d2: 6 }
-        ]);
+    // ==========================================
+    // 問題ジェネレータ（一巡するまで重複しないデッキ方式）
+    // ==========================================
+    const questionDecks = {};
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function buildQuestionPool(mode, reduceOpt, fracType) {
+      const pool = [];
+      if (mode === 'three') {
+        const dens = [2, 3, 4, 5, 6, 8, 9, 10, 12, 15];
+        const lcms = new Set([6, 8, 10, 12, 15, 18, 20, 24, 30]);
+        const seen = new Set();
+        const opPairs = [['+', '+'], ['+', '-'], ['-', '+'], ['-', '-']];
+        let guard = 0;
+        while (pool.length < 150 && guard < 15000) {
+          guard++;
+          const d1 = dens[Math.floor(Math.random() * dens.length)];
+          const d2 = dens[Math.floor(Math.random() * dens.length)];
+          const d3 = dens[Math.floor(Math.random() * dens.length)];
+          if (d1 === d2 && d2 === d3) continue;
+          const L = lcm(lcm(d1, d2), d3);
+          if (!lcms.has(L)) continue;
+          const n1 = 1 + Math.floor(Math.random() * (d1 - 1));
+          const n2 = 1 + Math.floor(Math.random() * (d2 - 1));
+          const n3 = 1 + Math.floor(Math.random() * (d3 - 1));
+          if (gcd(n1, d1) !== 1 || gcd(n2, d2) !== 1 || gcd(n3, d3) !== 1) continue;
+          const [op1, op2] = opPairs[Math.floor(Math.random() * opPairs.length)];
+          const t1 = n1 * (L / d1);
+          const t2 = n2 * (L / d2);
+          const t3 = n3 * (L / d3);
+          // 同じ分数どうしのひき算で打ち消し合う問題や、途中計算が0以下になる問題を除外
+          if (op1 === '-' && t1 === t2) continue;
+          if (op1 === '+' && op2 === '-' && (t2 === t3 || t1 === t3)) continue;
+          if (op1 === '-' && op2 === '+' && t1 === t3) continue;
+          const mid = op1 === '+' ? t1 + t2 : t1 - t2;
+          if (mid <= 0) continue;
+          const raw = op2 === '+' ? mid + t3 : mid - t3;
+          if (raw <= 0) continue;
+          const key = `${n1}/${d1}${op1}${n2}/${d2}${op2}${n3}/${d3}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          pool.push({ n1, d1, op1, n2, d2, op2, n3, d3, _lcm: L });
+        }
+        // 最小公倍数ごとにグループ化して均等に混ぜる（12分の…の偏りを解消）
+        const byLcm = {};
+        pool.forEach(q => {
+          if (!byLcm[q._lcm]) byLcm[q._lcm] = [];
+          byLcm[q._lcm].push(q);
+        });
+        const groups = shuffleArray(Object.keys(byLcm).map(k => shuffleArray(byLcm[k])));
+        const balanced = [];
+        let added = true;
+        while (added) {
+          added = false;
+          for (const g of groups) {
+            if (g.length > 0) {
+              balanced.push(g.pop());
+              added = true;
+            }
+          }
+        }
+        return balanced;
+      }
+      if (mode === 'mixed') {
+        const dens = [2, 3, 4, 5, 6, 8, 9, 10, 12];
+        const seen = new Set();
+        let guard = 0;
+        while (pool.length < 120 && guard < 10000) {
+          guard++;
+          const d1 = dens[Math.floor(Math.random() * dens.length)];
+          const d2 = dens[Math.floor(Math.random() * dens.length)];
+          if (d1 === d2) continue;
+          const L = lcm(d1, d2);
+          if (L > 24) continue;
+          const n1 = 1 + Math.floor(Math.random() * (d1 - 1));
+          const n2 = 1 + Math.floor(Math.random() * (d2 - 1));
+          if (gcd(n1, d1) !== 1 || gcd(n2, d2) !== 1) continue;
+          const op1 = Math.random() < 0.5 ? '+' : '-';
+          const w1 = 1 + Math.floor(Math.random() * 3);
+          const w2 = Math.floor(Math.random() * 3);
+          const effN1 = w1 * d1 + n1;
+          const effN2 = w2 * d2 + n2;
+          const t1 = effN1 * (L / d1);
+          const t2 = effN2 * (L / d2);
+          const raw = op1 === '+' ? t1 + t2 : t1 - t2;
+          if (raw <= 0 || raw > 99) continue;
+          const key = `${w1}_${n1}/${d1}${op1}${w2}_${n2}/${d2}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          pool.push({ w1, n1, d1, op1, w2, n2, d2, _lcm: L });
+        }
+        return shuffleArray(pool);
       }
       if (mode === 'yakubun') {
-        return shuffle([
-          { n1: 2, d1: 4 }, { n1: 3, d1: 6 }, { n1: 4, d1: 6 },
-          { n1: 6, d1: 8 }, { n1: 6, d1: 9 }, { n1: 4, d1: 10 },
-          { n1: 6, d1: 10 }, { n1: 8, d1: 12 }, { n1: 9, d1: 12 },
-          { n1: 10, d1: 15 }, { n1: 6, d1: 12 }, { n1: 12, d1: 18 }
-        ]).map(q => {
-          const g = gcd(q.n1, q.d1);
-          return { n1: q.n1, d1: q.d1, g, n2: q.n1 / g, d2: q.d1 / g };
-        });
+        for (let redD = 2; redD <= 9; redD++) {
+          for (let redN = 1; redN < redD; redN++) {
+            if (gcd(redN, redD) !== 1) continue;
+            for (const g of [2, 3, 4, 5, 6]) {
+              const d = redD * g;
+              const n = redN * g;
+              if (d <= 36) {
+                pool.push({ n1: n, d1: d, n2: redN, d2: redD, g });
+              }
+            }
+          }
+        }
+        return shuffleArray(pool);
       }
-      if (mode === 'add') {
-        return shuffle([
-          { n1: 1, d1: 2, op: '＋', n2: 1, d2: 3 },
-          { n1: 1, d1: 3, op: '＋', n2: 2, d2: 5 },
-          { n1: 1, d1: 4, op: '＋', n2: 1, d2: 2 },
-          { n1: 1, d1: 6, op: '＋', n2: 1, d2: 3 },
-          { n1: 1, d1: 2, op: '＋', n2: 1, d2: 5 },
-          { n1: 1, d1: 3, op: '＋', n2: 1, d2: 4 },
-          { n1: 2, d1: 5, op: '＋', n2: 1, d2: 10 },
-          { n1: 3, d1: 8, op: '＋', n2: 1, d2: 4 },
-          { n1: 1, d1: 6, op: '＋', n2: 3, d2: 10 }
-        ]);
+      if (mode === 'tsubun') {
+        const seen = new Set();
+        const dens = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
+        for (const d1 of dens) {
+          for (const d2 of dens) {
+            if (d1 === d2) continue;
+            const L = lcm(d1, d2);
+            if (L > 36) continue;
+            for (let n1 = 1; n1 < d1; n1++) {
+              if (gcd(n1, d1) !== 1) continue;
+              for (let n2 = 1; n2 < d2; n2++) {
+                if (gcd(n2, d2) !== 1) continue;
+                const k1 = `${n1}/${d1}|${n2}/${d2}`;
+                const k2 = `${n2}/${d2}|${n1}/${d1}`;
+                if (seen.has(k1) || seen.has(k2)) continue;
+                seen.add(k1);
+                pool.push({ n1, d1, n2, d2, _lcm: L });
+              }
+            }
+          }
+        }
+        return shuffleArray(pool);
       }
-      if (mode === 'sub') {
-        return shuffle([
-          { n1: 1, d1: 2, op: '－', n2: 1, d2: 3 },
-          { n1: 2, d1: 3, op: '－', n2: 3, d2: 5 },
-          { n1: 3, d1: 4, op: '－', n2: 1, d2: 2 },
-          { n1: 5, d1: 6, op: '－', n2: 1, d2: 2 },
-          { n1: 4, d1: 5, op: '－', n2: 1, d2: 2 },
-          { n1: 2, d1: 3, op: '－', n2: 1, d2: 6 },
-          { n1: 3, d1: 4, op: '－', n2: 3, d2: 10 },
-          { n1: 7, d1: 8, op: '－', n2: 1, d2: 4 },
-          { n1: 5, d1: 6, op: '－', n2: 1, d2: 4 }
-        ]);
+      // たし算 / ひき算（最小公倍数ごとの偏りを防ぐため、重複除去した候補を収集）
+      const seen = new Set();
+      for (const d1 of [2, 3, 4, 5, 6, 8, 9, 10, 12]) {
+        for (const d2 of [2, 3, 4, 5, 6, 8, 9, 10, 12]) {
+          if (d1 === d2) continue;
+          const L = lcm(d1, d2);
+          if (L > 24) continue;
+          for (let n1 = 1; n1 < d1; n1++) {
+            for (let n2 = 1; n2 < d2; n2++) {
+              if (gcd(n1, d1) !== 1 || gcd(n2, d2) !== 1) continue;
+              // たし算は左右を入れ替えただけの重複を防ぐ
+              if (mode === 'add') {
+                const k1 = `${n1}/${d1}|${n2}/${d2}`;
+                const k2 = `${n2}/${d2}|${n1}/${d1}`;
+                if (seen.has(k1) || seen.has(k2)) continue;
+                seen.add(k1);
+              }
+              const t1 = n1 * (L / d1);
+              const t2 = n2 * (L / d2);
+              const raw = mode === 'add' ? t1 + t2 : t1 - t2;
+              if (raw <= 0) continue;
+              const g = gcd(raw, L);
+              const isReducible = g > 1;
+              if (reduceOpt === 'none' && isReducible) continue;
+              if (reduceOpt === 'yes' && !isReducible) continue;
+              if (mode === 'add' && fracType === 'mixed' && raw <= L && Math.random() < 0.5) continue;
+              pool.push({ n1, d1, n2, d2, _lcm: L });
+            }
+          }
+        }
       }
-      if (mode === 'three') {
-        return shuffle([
-          { n1: 1, d1: 2, op1: '＋', n2: 2, d2: 3, op2: '＋', n3: 1, d3: 4 },
-          { n1: 1, d1: 2, op1: '＋', n2: 1, d2: 3, op2: '－', n3: 1, d3: 5 },
-          { n1: 3, d1: 5, op1: '－', n2: 1, d2: 2, op2: '－', n3: 1, d3: 10 },
-          { n1: 1, d1: 2, op1: '＋', n2: 1, d2: 3, op2: '＋', n3: 1, d3: 4 },
-          { n1: 11, d1: 12, op1: '－', n2: 2, d2: 3, op2: '－', n3: 1, d3: 4 },
-          { n1: 2, d1: 5, op1: '＋', n2: 1, d2: 2, op2: '－', n3: 3, d3: 10 },
-          { n1: 1, d1: 3, op1: '＋', n2: 1, d2: 4, op2: '＋', n3: 1, d3: 6 }
-        ]);
+      // 最小公倍数（分母）ごとにグループ化して均等に混ぜる（12分の…の偏りを解消）
+      const byLcm = {};
+      pool.forEach(q => {
+        const key = q._lcm;
+        if (!byLcm[key]) byLcm[key] = [];
+        byLcm[key].push(q);
+      });
+      const groups = shuffleArray(Object.keys(byLcm).map(k => shuffleArray(byLcm[k])));
+      const balanced = [];
+      let added = true;
+      while (added) {
+        added = false;
+        for (const g of groups) {
+          if (g.length > 0) {
+            balanced.push(g.pop());
+            added = true;
+          }
+        }
       }
-      // mixed
-      return shuffle([
-        { w1: 3, n1: 1, d1: 2, op: '＋', w2: 1, n2: 5, d2: 6 },
-        { w1: 3, n1: 1, d1: 2, op: '－', w2: 1, n2: 5, d2: 6 },
-        { w1: 4, n1: 1, d1: 4, op: '＋', w2: 1, n2: 5, d2: 6 },
-        { w1: 2, n1: 2, d1: 3, op: '＋', w2: 3, n2: 1, d2: 2 },
-        { w1: 1, n1: 1, d1: 2, op: '＋', w2: 0, n2: 1, d2: 10 },
-        { w1: 3, n1: 5, d1: 12, op: '－', w2: 2, n2: 2, d2: 3 },
-        { w1: 1, n1: 3, d1: 4, op: '＋', w2: 0, n2: 1, d2: 3 }
-      ]);
+      return balanced;
     }
 
-    function setFeedback(icon, text, type = 'neutral') {
-      $('feedback-icon').textContent = icon;
-      $('feedback-text').textContent = text;
-      const bar = $('feedback-bar');
-      bar.className = 'rounded-2xl px-3 py-3 text-xs sm:text-sm font-black flex items-center gap-2 ' + (
-        type === 'success' ? 'bg-emerald-100 text-emerald-800' :
-        type === 'error' ? 'bg-rose-100 text-rose-800' :
-        'bg-slate-100 text-slate-700'
-      );
+    function buildSessionQuestions(mode, reduceOpt, fracType, count = 5) {
+      const deckKey = `${mode}|${reduceOpt}|${fracType}`;
+      if (!questionDecks[deckKey] || questionDecks[deckKey].length === 0) {
+        questionDecks[deckKey] = buildQuestionPool(mode, reduceOpt, fracType);
+      }
+      const deck = questionDecks[deckKey];
+      const qs = [];
+      for (let i = 0; i < count; i++) {
+        if (deck.length === 0) {
+          questionDecks[deckKey] = buildQuestionPool(mode, reduceOpt, fracType);
+        }
+        qs.push(questionDecks[deckKey].shift());
+      }
+      return qs;
     }
 
-    function updateHomeNote() {
-      const notes = {
-        tsubun: '💡 最小公倍数をみつけて、分母をそろえよう！',
-        yakubun: '✂️ 分母と分子を同じ数（最大公約数）でわって、いちばん小さい分数にしよう！',
-        add: '＋ 通分して、分子をたし算しよう！（必要なときは約分も）',
-        sub: '－ 通分して、分子をひき算しよう！（必要なときは約分も）',
-        three: '③ 3つの分母の最小公倍数でまとめて通分して計算しよう！',
-        mixed: '1½ 帯分数を仮分数になおしてから通分して計算しよう！'
-      };
-      $('home-note').textContent = notes[state.mode];
+    // ==========================================
+    // アプリ状態管理
+    // ==========================================
+    const state = {
+      mode: 'tsubun',       // 'tsubun' | 'add' | 'sub'
+      reduceOpt: 'none',    // 'none' | 'yes' | 'mix'
+      fracType: 'improper', // 'improper' | 'mixed'
+      questions: [],
+      qIdx: 0,
+      score: 0,
+      solved: false,
+      activeField: 't_cd',
+      inputs: {},
+      fieldOrder: [],
+      autoCheckTimer: null
+    };
+
+    const soloState = {
+      stage: 1,
+      totalSolved: 0,
+      timeLeft: 180,
+      timerInterval: null
+    };
+
+    const sleep = ms => new Promise(res => setTimeout(res, ms));
+    let currentCertType = 'normal';
+
+    const battle = {
+      active: false,
+      role: 'host',
+      roomId: null,
+      myWins: 0,
+      oppWins: 0,
+      mySolved: false,
+      oppSolved: false,
+      roundWinner: null,
+      advancing: false,
+      unsub: null,
+      cpuTimer: null
+    };
+
+    const FIELD_LABELS = {
+      t_cd: '① そろえる分母',
+      t_m1: '② 左の ×○',
+      t_n1: '③ 左の分子',
+      t_m2: '④ 右の ×○',
+      t_n2: '⑤ 右の分子',
+      y_g: '① わる数（最大公約数）',
+      y_d: '② 約分後の分母',
+      y_n: '③ 約分後の分子',
+      c_i1n: '① 左の仮分数の分子',
+      c_i2n: '② 右の仮分数の分子',
+      c_cd: '① そろえる分母',
+      c_t1n: '② 左の分子',
+      c_t2n: '③ 真ん中の分子',
+      c_t3n: '④ 右の分子',
+      c_rn: '計算した分子',
+      c_rdd: '約分した分母',
+      c_rdn: '約分した分子',
+      c_fw: '整数部分',
+      c_fd: '答えの分母',
+      c_fn: '答えの分子'
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function showView(viewId) {
+      ['view-home', 'view-lobby', 'view-game', 'view-result'].forEach(id => {
+        const el = $(id);
+        if (el) el.classList.toggle('hidden', id !== viewId);
+      });
+      const inGame = viewId === 'view-game';
+      const isHome = viewId === 'view-home';
+      $('header-brand').classList.toggle('hidden', isHome);
+      $('header-brand').classList.toggle('flex', !isHome);
+      $('header-spacer').classList.toggle('hidden', !isHome);
+      $('home-btn').classList.toggle('hidden', !inGame);
+      $('solo-hud').classList.toggle('hidden', !inGame || battle.active);
+      $('solo-hud').classList.toggle('flex', inGame && !battle.active);
+      $('battle-hud').classList.toggle('hidden', !inGame || !battle.active);
+      $('battle-hud').classList.toggle('flex', inGame && battle.active);
+      $('opp-monitor').classList.toggle('hidden', !inGame || !battle.active);
+      $('opp-monitor').classList.toggle('flex', inGame && battle.active);
+    }
+
+    function updateHomeCourseUI() {
+      document.querySelectorAll('.mode-card').forEach(btn => {
+        const active = btn.dataset.mode === state.mode;
+        btn.className = active
+          ? 'mode-card btn-pop bg-emerald-50 rounded-2xl h-[76px] px-3 border-[3px] border-emerald-400 shadow-md flex items-center justify-center gap-2 text-left transition'
+          : 'mode-card btn-pop bg-white hover:bg-slate-50 rounded-2xl h-[76px] px-3 border-2 border-slate-200 flex items-center justify-center gap-2 text-left transition';
+      });
+      const isSimple = state.mode === 'tsubun' || state.mode === 'yakubun' || state.mode === 'three' || state.mode === 'mixed';
+      $('home-sub-options').classList.toggle('hidden', isSimple);
+      $('home-tsubun-note').classList.toggle('hidden', !isSimple);
+      if (state.mode === 'yakubun') {
+        $('home-tsubun-note').textContent = '✂️ 分母と分子を同じ数（最大公約数）でわって、いちばん小さい分数にしよう！';
+      } else if (state.mode === 'three') {
+        $('home-tsubun-note').textContent = '③ 3つの分母の最小公倍数でまとめて通分して、分子を計算しよう！';
+      } else if (state.mode === 'mixed') {
+        $('home-tsubun-note').textContent = '1½ 帯分数を仮分数に直してから通分して、分子を計算しよう！';
+      } else {
+        $('home-tsubun-note').textContent = '💡 最小公倍数をみつけて、①そろえる分母 → ②左の×○ → ③左の分子 → ④右の×○ → ⑤右の分子 の順に入力しよう！';
+      }
+      $('sub-frac-type-wrap').classList.toggle('hidden', state.mode !== 'add');
+      updateSubOptionStyles();
+    }
+
+    function updateLobbyModeUI() {
+      document.querySelectorAll('.lobby-mode-btn').forEach(btn => {
+        const active = btn.dataset.lmode === state.mode;
+        btn.className = active
+          ? 'lobby-mode-btn btn-pop px-3 py-1 rounded-full text-xs font-black border-2 bg-sky-500 text-white border-sky-600'
+          : 'lobby-mode-btn btn-pop px-3 py-1 rounded-full text-xs font-black border-2 bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100';
+      });
+    }
+
+    function stopSoloTimer() {
+      if (soloState.timerInterval) {
+        clearInterval(soloState.timerInterval);
+        soloState.timerInterval = null;
+      }
+    }
+
+    function startSoloTimer() {
+      stopSoloTimer();
+      soloState.timerInterval = setInterval(() => {
+        if (state.solved || battle.active) return;
+        soloState.timeLeft = Math.max(0, soloState.timeLeft - 1);
+        $('hud-timer').textContent = soloState.timeLeft;
+        if (soloState.timeLeft <= 0) {
+          stopSoloTimer();
+          showStageClearAnimation(true);
+        }
+      }, 1000);
+    }
+
+    function stopBattleTimers() {
+      stopSoloTimer();
+      if (battle.unsub) { battle.unsub(); battle.unsub = null; }
+      if (battle.cpuTimer) { clearInterval(battle.cpuTimer); battle.cpuTimer = null; }
+      if (state.autoCheckTimer) { clearTimeout(state.autoCheckTimer); state.autoCheckTimer = null; }
+    }
+
+    function updateSubOptionStyles() {
+      document.querySelectorAll('.opt-reduce').forEach(btn => {
+        const active = btn.dataset.reduce === state.reduceOpt;
+        btn.className = active
+          ? 'opt-reduce btn-pop py-1.5 rounded-xl font-black text-xs border-2 bg-sky-500 text-white border-sky-600 shadow-sm'
+          : 'opt-reduce btn-pop py-1.5 rounded-xl font-black text-xs border-2 bg-white text-slate-600 border-slate-200 hover:bg-slate-100';
+      });
+      document.querySelectorAll('.opt-ftype').forEach(btn => {
+        const active = btn.dataset.ftype === state.fracType;
+        btn.className = active
+          ? 'opt-ftype btn-pop py-1.5 rounded-xl font-black text-xs border-2 bg-pink-500 text-white border-pink-600 shadow-sm'
+          : 'opt-ftype btn-pop py-1.5 rounded-xl font-black text-xs border-2 bg-white text-slate-600 border-slate-200 hover:bg-slate-100';
+      });
+    }
+
+    function startSession(isBattle = false, sharedQuestions = null) {
+      battle.active = isBattle;
+      const qCount = isBattle ? 5 : 3;
+      state.questions = sharedQuestions || buildSessionQuestions(state.mode, state.reduceOpt, state.fracType, qCount);
+      state.qIdx = 0;
+      if (!isBattle) {
+        soloState.stage = 1;
+        soloState.totalSolved = 0;
+        soloState.timeLeft = 180;
+        state.score = 0;
+        $('hud-stage').textContent = '1';
+        $('hud-timer').textContent = '180';
+      }
+      $('score-num').textContent = state.score;
+
+      $('modal-stage-clear').classList.add('hidden');
+      $('modal-certificate').classList.add('hidden');
+
+      $('panel-tsubun').classList.toggle('hidden', state.mode !== 'tsubun');
+      $('panel-yakubun').classList.toggle('hidden', state.mode !== 'yakubun');
+      $('panel-calc').classList.toggle('hidden', state.mode === 'tsubun' || state.mode === 'yakubun');
+      if (isBattle) {
+        const isGuest = battle.role === 'guest';
+        $('hud-my-label').className = isGuest ? 'text-emerald-600' : 'text-red-600';
+        $('hud-my-stars').className = isGuest ? 'text-emerald-500 text-sm tracking-widest' : 'text-red-500 text-sm tracking-widest';
+        $('opp-title').textContent = isGuest ? '相手の画面（赤★）' : '相手の画面（緑★）';
+        $('opp-stars').className = isGuest ? 'text-red-400 tracking-wider' : 'text-emerald-400 tracking-wider';
+        $('hud-room-id').textContent = battle.roomId || 'CPU';
+        updateBattleHud();
+      } else {
+        startSoloTimer();
+      }
+
+      showView('view-game');
+      loadQuestion();
+    }
+
+    function updateBattleHud() {
+      const stars = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
+      $('hud-round').textContent = Math.min(5, state.qIdx + 1);
+      $('hud-my-stars').textContent = stars(battle.myWins);
+      $('opp-stars').textContent = stars(battle.oppWins);
     }
 
     function currentQ() {
       return state.questions[state.qIdx];
     }
 
-    function getAnswerMap() {
-      const q = currentQ();
-      if (state.mode === 'tsubun') {
-        const L = lcm(q.d1, q.d2);
-        return { t_cd: L, t_n1: q.n1 * (L / q.d1), t_n2: q.n2 * (L / q.d2) };
-      }
-      if (state.mode === 'yakubun') {
-        return { y_g: q.g, y_d: q.d2, y_n: q.n2 };
-      }
-      if (state.mode === 'add' || state.mode === 'sub') {
-        const c = q._calc;
-        return { c_cd: c.L, c_t1n: c.t1, c_t2n: c.t2, c_rn: c.raw, c_fd: c.redD, c_fn: c.redN };
-      }
-      if (state.mode === 'three') {
-        const t = q._three;
-        return { th_cd: t.L, th_t1n: t.t1, th_t2n: t.t2, th_t3n: t.t3, th_rn: t.raw, th_fd: t.redD, th_fn: t.redN };
-      }
-      const m = q._mixed;
-      return { mx_cd: m.L, mx_t1n: m.t1, mx_t2n: m.t2, mx_rn: m.raw, mx_fd: m.redD, mx_fn: m.redN };
-    }
-
     function loadQuestion() {
-      if (state.qIdx >= state.questions.length) {
-        state.questions = buildQuestions(state.mode);
-        state.qIdx = 0;
-      }
-      state.solved = false;
-      $('red-maru').classList.add('hidden');
-      $('stage-label').textContent = `ステージ ${state.stage}`;
-      $('q-progress').textContent = `第 ${(state.qIdx % 3) + 1} / 3 問`;
-
-      ['panel-tsubun', 'panel-yakubun', 'panel-calc', 'panel-three', 'panel-mixed'].forEach(id => $(id).classList.add('hidden'));
-      document.querySelectorAll('.in-box').forEach(el => el.classList.remove('correct', 'wrong', 'active'));
-
       const q = currentQ();
+      const L = lcm(q.d1, q.d2);
+      state.solved = false;
+      battle.mySolved = false;
+      battle.oppSolved = false;
+      battle.roundWinner = null;
+      battle.advancing = false;
+      $('my-red-maru').classList.add('hidden');
+      $('q-current').textContent = state.qIdx + 1;
+      $('hint-modal').classList.add('hidden');
+
+      // 全モードで「決定」「次の問題」ボタンを非表示（自動判定＆自動移行）
+      $('check-btn').classList.add('hidden');
+      $('next-q-btn').classList.add('hidden');
+
+      clearFeedbackStyles();
+      if (battle.active) {
+        updateBattleHud();
+        $('opp-progress').textContent = '入力中…';
+        $('opp-red-maru').classList.add('hidden');
+      }
+
       if (state.mode === 'tsubun') {
-        $('panel-tsubun').classList.remove('hidden');
-        $('tb-n1').textContent = q.n1; $('tb-d1').textContent = q.d1;
-        $('tb-n2').textContent = q.n2; $('tb-d2').textContent = q.d2;
-        state.inputs = { t_cd: '', t_n1: '', t_n2: '' };
-        state.fieldOrder = ['t_cd', 't_n1', 't_n2'];
-        $('guide-title').textContent = '通分のすすめかた';
-        $('guide-step-1').textContent = '① そろえる分母（最小公倍数）';
-        $('guide-step-2').textContent = '② 上の分数の分子';
-        $('guide-step-3').textContent = '③ 下の分数の分子';
-        $('hint-btn-label').textContent = '倍数ヒントを見る';
-        setFeedback('✏️', 'そろえる分母 → 分子 の順に入力しよう！');
+        state.inputs = { t_cd: '', t_m1: '', t_n1: '', t_m2: '', t_n2: '' };
+        state.fieldOrder = ['t_cd', 't_m1', 't_n1', 't_m2', 't_n2'];
+        state.activeField = 't_cd';
+        $('guide-title').textContent = '✏️ 通分のすすめかた';
+        $('guide-step-1').innerHTML = '<span>① 分母をそろえる</span>';
+        $('guide-step-2').innerHTML = '<span>② 何倍するか</span>';
+        $('guide-step-3').innerHTML = '<span>③ 分子をそろえる</span>';
+        $('guide-step-4').innerHTML = '<span>④ 答えを完成</span>';
+        $('tb-f1-num').textContent = q.n1;
+        $('tb-f1-den').textContent = q.d1;
+        $('tb-f2-num').textContent = q.n2;
+        $('tb-f2-den').textContent = q.d2;
+        setFeedback('✏️', '①そろえる分母 → ②左の×○ → ③左の分子 → ④右の×○ → ⑤右の分子 の順に入るよ！', 'neutral');
       } else if (state.mode === 'yakubun') {
-        $('panel-yakubun').classList.remove('hidden');
-        $('yb-n').textContent = q.n1; $('yb-d').textContent = q.d1;
         state.inputs = { y_g: '', y_d: '', y_n: '' };
         state.fieldOrder = ['y_g', 'y_d', 'y_n'];
+        state.activeField = 'y_g';
         $('guide-title').textContent = '✂️ 約分のすすめかた';
-        $('guide-step-1').textContent = '① わる数（最大公約数）';
-        $('guide-step-2').textContent = '② 分母をわる';
-        $('guide-step-3').textContent = '③ 分子をわる';
-        $('hint-btn-label').textContent = '約数ヒントを見る';
-        setFeedback('✂️', 'わる数 → 分母 → 分子 の順に入力しよう！');
-      } else if (state.mode === 'add' || state.mode === 'sub') {
-        $('panel-calc').classList.remove('hidden');
-        const L = lcm(q.d1, q.d2);
-        const t1 = q.n1 * (L / q.d1);
-        const t2 = q.n2 * (L / q.d2);
-        const raw = q.op === '＋' ? t1 + t2 : t1 - t2;
-        const g = gcd(raw, L);
-        q._calc = { L, t1, t2, raw, redN: raw / g, redD: L / g, needReduce: g > 1 };
-        $('c-n1').textContent = q.n1; $('c-d1').textContent = q.d1;
-        $('c-n2').textContent = q.n2; $('c-d2').textContent = q.d2;
-        $('c-op').textContent = q.op; $('c-op2').textContent = q.op;
-        $('c-fin-wrap').classList.toggle('hidden', !q._calc.needReduce);
-        state.inputs = { c_cd: '', c_t1n: '', c_t2n: '', c_rn: '', c_fd: '', c_fn: '' };
-        state.fieldOrder = ['c_cd', 'c_t1n', 'c_t2n', 'c_rn'];
-        if (q._calc.needReduce) state.fieldOrder.push('c_fd', 'c_fn');
-        $('guide-title').textContent = q.op === '＋' ? '通分のたし算' : '通分のひき算';
-        $('guide-step-1').textContent = '① 分母をそろえる';
-        $('guide-step-2').textContent = '② 分子をそろえて計算';
-        $('guide-step-3').textContent = '③ 必要なときは約分（分母→分子）';
-        $('hint-btn-label').textContent = '倍数ヒントを見る';
-        setFeedback('✏️', '通分して、分子を計算しよう！');
-      } else if (state.mode === 'three') {
-        $('panel-three').classList.remove('hidden');
-        const L = lcm(lcm(q.d1, q.d2), q.d3);
-        const t1 = q.n1 * (L / q.d1);
-        const t2 = q.n2 * (L / q.d2);
-        const t3 = q.n3 * (L / q.d3);
-        const a1 = q.op1 === '＋' ? t1 + t2 : t1 - t2;
-        const raw = q.op2 === '＋' ? a1 + t3 : a1 - t3;
-        const g = gcd(raw, L);
-        q._three = { L, t1, t2, t3, raw, redN: raw / g, redD: L / g, needReduce: g > 1 };
-        $('th-f1n').textContent = q.n1; $('th-f1d').textContent = q.d1;
-        $('th-f2n').textContent = q.n2; $('th-f2d').textContent = q.d2;
-        $('th-f3n').textContent = q.n3; $('th-f3d').textContent = q.d3;
-        $('th-op1').textContent = q.op1; $('th-op2').textContent = q.op2;
-        $('th-op1b').textContent = q.op1; $('th-op2b').textContent = q.op2;
-        $('th-fin-wrap').classList.toggle('hidden', !q._three.needReduce);
-        state.inputs = { th_cd: '', th_t1n: '', th_t2n: '', th_t3n: '', th_rn: '', th_fd: '', th_fn: '' };
-        state.fieldOrder = ['th_cd', 'th_t1n', 'th_t2n', 'th_t3n', 'th_rn'];
-        if (q._three.needReduce) state.fieldOrder.push('th_fd', 'th_fn');
-        $('guide-title').textContent = '③ 3つの数の計算';
-        $('guide-step-1').textContent = '① 3つの分母をそろえる';
-        $('guide-step-2').textContent = '② 3つの分子をそろえて計算';
-        $('guide-step-3').textContent = '③ 必要なときは約分（分母→分子）';
-        $('hint-btn-label').textContent = '倍数ヒントを見る';
-        setFeedback('✏️', '3つの分母の最小公倍数でまとめて通分しよう！');
+        $('guide-step-1').innerHTML = '<span>① わる数をさがす</span>';
+        $('guide-step-2').innerHTML = '<span>② 分母をわる</span>';
+        $('guide-step-3').innerHTML = '<span>③ 分子をわる</span>';
+        $('guide-step-4').innerHTML = '<span>④ 答えを完成</span>';
+        $('yb-n').textContent = q.n1;
+        $('yb-d').textContent = q.d1;
+        setFeedback('✂️', '①最大公約数（÷○） → ②分母 → ③分子 の順に入力しよう！', 'neutral');
       } else {
-        $('panel-mixed').classList.remove('hidden');
-        const L = lcm(q.d1, q.d2);
-        const t1 = (q.w1 * q.d1 + q.n1) * (L / q.d1);
-        const t2 = (q.w2 * q.d2 + q.n2) * (L / q.d2);
-        const raw = q.op === '＋' ? t1 + t2 : t1 - t2;
-        const g = gcd(raw, L);
-        q._mixed = { L, t1, t2, raw, redN: raw / g, redD: L / g, needReduce: g > 1 };
-        $('mx-w1').textContent = q.w1 > 0 ? q.w1 : '';
-        $('mx-n1').textContent = q.n1; $('mx-d1').textContent = q.d1;
-        $('mx-w2').textContent = q.w2 > 0 ? q.w2 : '';
-        $('mx-n2').textContent = q.n2; $('mx-d2').textContent = q.d2;
-        $('mx-op').textContent = q.op; $('mx-op2').textContent = q.op;
-        $('mx-fin-wrap').classList.toggle('hidden', !q._mixed.needReduce);
-        state.inputs = { mx_cd: '', mx_t1n: '', mx_t2n: '', mx_rn: '', mx_fd: '', mx_fn: '' };
-        state.fieldOrder = ['mx_cd', 'mx_t1n', 'mx_t2n', 'mx_rn'];
-        if (q._mixed.needReduce) state.fieldOrder.push('mx_fd', 'mx_fn');
-        $('guide-title').textContent = '1½ 帯分数の計算';
-        $('guide-step-1').textContent = '① 分母をそろえる';
-        $('guide-step-2').textContent = '② 仮分数になおして計算';
-        $('guide-step-3').textContent = '③ 必要なときは約分（分母→分子）';
-        $('hint-btn-label').textContent = '倍数ヒントを見る';
-        setFeedback('✏️', '帯分数を仮分数に直して、通分して計算しよう！');
+        $('guide-title').textContent = '✏️ 通分のすすめかた';
+        $('guide-step-1').innerHTML = '<span>① 分母をそろえる</span>';
+        $('guide-step-2').innerHTML = '<span>② 何倍するか</span>';
+        $('guide-step-3').innerHTML = '<span>③ 分子をそろえる</span>';
+        $('guide-step-4').innerHTML = '<span>④ 答えを完成</span>';
+
+        const isThree = state.mode === 'three';
+        const isMixed = state.mode === 'mixed';
+        const op1 = (isThree || isMixed) ? q.op1 : (state.mode === 'add' ? '+' : '-');
+        const op1Text = op1 === '+' ? '＋' : '－';
+        const op2 = isThree ? q.op2 : '';
+        const op2Text = op2 === '+' ? '＋' : '－';
+
+        const calcL = isThree ? lcm(lcm(q.d1, q.d2), q.d3) : L;
+        const effN1 = isMixed ? (q.w1 || 0) * q.d1 + q.n1 : q.n1;
+        const effN2 = isMixed ? (q.w2 || 0) * q.d2 + q.n2 : q.n2;
+        const t1 = effN1 * (calcL / q.d1);
+        const t2 = effN2 * (calcL / q.d2);
+        const t3 = isThree ? q.n3 * (calcL / q.d3) : 0;
+        let raw = op1 === '+' ? t1 + t2 : t1 - t2;
+        if (isThree) raw = op2 === '+' ? raw + t3 : raw - t3;
+
+        const g = gcd(raw, calcL);
+        const redN = raw / g;
+        const redD = calcL / g;
+        const isWhole = redD === 1;
+        const needReduce = g > 1 && !isWhole;
+        const needMixed = !isWhole && state.mode === 'add' && state.fracType === 'mixed' && redN > redD;
+        const needStep3 = isWhole || needReduce || needMixed;
+
+        q._calc = { L: calcL, effN1, effN2, t1, t2, t3, op1, op2, raw, redN, redD, isWhole, needReduce, needMixed, needStep3 };
+        const needBoth = needReduce && needMixed;
+        state.inputs = { c_i1n: '', c_i2n: '', c_cd: '', c_t1n: '', c_t2n: '', c_t3n: '', c_rn: '', c_rdn: '', c_rdd: '', c_fw: '', c_fn: '', c_fd: '' };
+        state.fieldOrder = isThree
+          ? ['c_cd', 'c_t1n', 'c_t2n', 'c_t3n', 'c_rn']
+          : isMixed
+            ? ['c_i1n', 'c_i2n', 'c_cd', 'c_t1n', 'c_t2n', 'c_rn']
+            : ['c_cd', 'c_t1n', 'c_t2n', 'c_rn'];
+        if (isWhole) {
+          state.fieldOrder.push('c_fw');
+        } else if (needBoth) {
+          state.fieldOrder.push('c_rdd', 'c_rdn', 'c_fw', 'c_fd', 'c_fn');
+        } else if (needMixed) {
+          state.fieldOrder.push('c_fw', 'c_fd', 'c_fn');
+        } else if (needStep3) {
+          state.fieldOrder.push('c_fd', 'c_fn');
+        }
+        state.activeField = isMixed ? 'c_i1n' : 'c_cd';
+
+        $('c-imp-wrap').classList.toggle('hidden', !isMixed);
+        if (isMixed) {
+          $('c-i1-d').textContent = q.d1;
+          $('c-i2-d').textContent = q.d2;
+          $('c-imp-op').textContent = op1Text;
+        }
+
+        $('c-f1-w').textContent = (isMixed && q.w1 > 0) ? q.w1 : '';
+        $('c-f1-w').classList.toggle('hidden', !(isMixed && q.w1 > 0));
+        $('c-f2-w').textContent = (isMixed && q.w2 > 0) ? q.w2 : '';
+        $('c-f2-w').classList.toggle('hidden', !(isMixed && q.w2 > 0));
+
+        $('c-f1-n').textContent = q.n1;
+        $('c-f1-d').textContent = q.d1;
+        $('c-f2-n').textContent = q.n2;
+        $('c-f2-d').textContent = q.d2;
+        $('c-op').textContent = op1Text;
+        $('c-op2').textContent = op1Text;
+
+        $('c-f3-op-wrap').classList.toggle('hidden', !isThree);
+        $('c-f3-wrap').classList.toggle('hidden', !isThree);
+        $('c-t3-op-wrap').classList.toggle('hidden', !isThree);
+        $('c-t3-wrap').classList.toggle('hidden', !isThree);
+        if (isThree) {
+          $('c-f3-op-wrap').textContent = op2Text;
+          $('c-t3-op-wrap').textContent = op2Text;
+          $('c-f3-n').textContent = q.n3;
+          $('c-f3-d').textContent = q.d3;
+        }
+
+        $('c-final-wrap').classList.toggle('hidden', !needStep3);
+        $('c-reduce-step-wrap').classList.toggle('hidden', !needBoth);
+        $('c-final-whole-wrap').classList.toggle('hidden', !(isWhole || needMixed));
+        if ($('c-final-frac-wrap')) $('c-final-frac-wrap').classList.toggle('hidden', isWhole);
+
+        setFeedback('✏️', isMixed ? '帯分数を仮分数に直してから通分して計算しよう！' : '通分して、分子を計算しよう！', 'neutral');
       }
 
-      state.activeField = state.fieldOrder[0];
       renderInputs();
+      renderHint();
+
+      if (battle.active) {
+        $('opp-step-badge').textContent = `0 / ${state.fieldOrder.length}`;
+        renderOppMiniBoard({}, false);
+        if (battle.role === 'cpu') startCpuOpponent();
+      }
+    }
+
+    function clearFeedbackStyles() {
+      document.querySelectorAll('.in-box, .mult-badge').forEach(el => {
+        el.classList.remove('correct', 'wrong', 'animate-shake');
+      });
+    }
+
+    function setActiveField(field) {
+      if (state.solved || !field) return;
+      state.activeField = field;
+      document.querySelectorAll('[data-field]').forEach(el => {
+        el.classList.toggle('active', el.dataset.field === field);
+      });
+      $('active-label').textContent = FIELD_LABELS[field] || '';
+
+      // 左側「通分・約分のすすめかた」ガイドのハイライト更新
+      const stepNum =
+        (field === 't_cd' || field === 'c_cd' || field === 'y_g') ? 1 :
+        (field === 't_m1' || field === 't_m2' || field === 'y_d') ? 2 :
+        (field === 't_n1' || field === 't_n2' || field === 'c_t1n' || field === 'c_t2n' || field === 'y_n') ? 3 : 4;
+      for (let i = 1; i <= 4; i++) {
+        const el = $(`guide-step-${i}`);
+        if (!el) continue;
+        el.className = i === stepNum
+          ? 'px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 border-2 border-amber-400 flex items-center justify-between transition'
+          : 'px-2.5 py-1.5 rounded-xl bg-slate-50 text-slate-400 flex items-center justify-between transition';
+      }
+      const box = $('guide-hint-box');
+      if (box) box.textContent = `いまは「${FIELD_LABELS[field] || ''}」を入れる番だよ！`;
     }
 
     function renderInputs() {
-      document.querySelectorAll('.in-box').forEach(el => {
-        const f = el.dataset.field;
-        const v = state.inputs[f] || '';
-        el.textContent = v;
-        el.classList.toggle('is-empty', v === '');
-        el.classList.toggle('active', f === state.activeField && !state.solved);
-      });
       if (state.mode === 'tsubun') {
-        $('tb-cd2').textContent = state.inputs.t_cd || '?';
-      } else if (state.mode === 'add' || state.mode === 'sub') {
-        $('c-cd2').textContent = state.inputs.c_cd || '?';
-        $('c-rd').textContent = state.inputs.c_cd || '?';
-      } else if (state.mode === 'three') {
-        $('th-cd2').textContent = state.inputs.th_cd || '?';
-        $('th-cd3').textContent = state.inputs.th_cd || '?';
-        $('th-rd').textContent = state.inputs.th_cd || '?';
-      } else if (state.mode === 'mixed') {
-        $('mx-cd2').textContent = state.inputs.mx_cd || '?';
-        $('mx-rd').textContent = state.inputs.mx_cd || '?';
+        const cd = state.inputs.t_cd;
+        const m1 = state.inputs.t_m1;
+        const n1 = state.inputs.t_n1;
+        const m2 = state.inputs.t_m2;
+        const n2 = state.inputs.t_n2;
+
+        $('tb-common-den').textContent = cd;
+        $('tb-common-den').classList.toggle('is-empty', cd === '');
+        $('tb-a1-den').textContent = cd || '?';
+        $('tb-a2-den').textContent = cd || '?';
+
+        const m1Text = m1 ? `×${m1}` : '×?';
+        $('tb-m1-top').textContent = m1Text;
+        $('tb-m1-bot').textContent = m1Text;
+        const m2Text = m2 ? `×${m2}` : '×?';
+        $('tb-m2-top').textContent = m2Text;
+        $('tb-m2-bot').textContent = m2Text;
+
+        $('tb-a1-num').textContent = n1;
+        $('tb-a1-num').classList.toggle('is-empty', n1 === '');
+        $('tb-a2-num').textContent = n2;
+        $('tb-a2-num').classList.toggle('is-empty', n2 === '');
+      } else if (state.mode === 'yakubun') {
+        const gText = state.inputs.y_g ? `÷${state.inputs.y_g}` : '÷?';
+        $('yb-g-top').textContent = gText;
+        $('yb-g-bot').textContent = gText;
+        $('yb-an').textContent = state.inputs.y_n;
+        $('yb-an').classList.toggle('is-empty', state.inputs.y_n === '');
+        $('yb-ad').textContent = state.inputs.y_d;
+        $('yb-ad').classList.toggle('is-empty', state.inputs.y_d === '');
+      } else {
+        const cd = state.inputs.c_cd;
+        $('c-t1-d').textContent = cd;
+        $('c-t1-d').classList.toggle('is-empty', cd === '');
+        $('c-t2-d').textContent = cd || '?';
+        if ($('c-t3-d')) $('c-t3-d').textContent = cd || '?';
+        $('c-raw-d').textContent = cd || '?';
+
+        const map = {
+          c_i1n: 'c-i1-n', c_i2n: 'c-i2-n',
+          c_t1n: 'c-t1-n', c_t2n: 'c-t2-n', c_t3n: 'c-t3-n', c_rn: 'c-raw-n',
+          c_rdn: 'c-red-n', c_rdd: 'c-red-d',
+          c_fw: 'c-fin-w', c_fn: 'c-fin-n', c_fd: 'c-fin-d'
+        };
+        for (const [key, id] of Object.entries(map)) {
+          const val = state.inputs[key];
+          $(id).textContent = val;
+          $(id).classList.toggle('is-empty', val === '');
+        }
+      }
+      setActiveField(state.activeField);
+    }
+
+    // 期待する桁数に達したら自動で次の枠へ移動
+    function getExpectedDigits(field) {
+      const q = currentQ();
+      const L = lcm(q.d1, q.d2);
+      if (state.mode === 'tsubun') {
+        const cd = parseInt(state.inputs.t_cd, 10) || L;
+        const m1 = cd % q.d1 === 0 ? cd / q.d1 : L / q.d1;
+        const m2 = cd % q.d2 === 0 ? cd / q.d2 : L / q.d2;
+        const map = { t_cd: L, t_m1: m1, t_n1: q.n1 * m1, t_m2: m2, t_n2: q.n2 * m2 };
+        return String(map[field]).length;
+      } else if (state.mode === 'yakubun') {
+        const map = { y_g: q.g, y_d: q.d2, y_n: q.n2 };
+        return String(map[field]).length;
+      } else {
+        const c = q._calc;
+        const map = {
+          c_i1n: c.effN1, c_i2n: c.effN2,
+          c_cd: c.L, c_t1n: c.t1, c_t2n: c.t2, c_t3n: c.t3,
+          c_rn: c.raw,
+          c_rdn: c.redN, c_rdd: c.redD,
+          c_fw: Math.floor(c.redN / c.redD),
+          c_fn: c.needMixed ? c.redN % c.redD : c.redN,
+          c_fd: c.redD
+        };
+        return String(map[field]).length;
       }
     }
 
-    function checkAnswer() {
-      const ans = getAnswerMap();
-      const ok = state.fieldOrder.every(f => parseInt(state.inputs[f], 10) === ans[f]);
-      if (ok) {
-        state.solved = true;
-        state.score += 10;
-        $('score-num').textContent = state.score;
-        state.fieldOrder.forEach(f => {
-          const el = document.querySelector(`.in-box[data-field="${f}"]`);
-          if (el) { el.classList.remove('active', 'wrong'); el.classList.add('correct'); }
-        });
-        $('red-maru').classList.remove('hidden');
-        setFeedback('🎉', '大正解！（＋10pt）', 'success');
-        setTimeout(() => {
-          if ((state.qIdx + 1) % 3 === 0) {
-            $('sc-desc').textContent = `ステージ ${state.stage} の3問をクリアしたよ！`;
-            $('modal-stage-clear').classList.remove('hidden');
-          } else {
-            state.qIdx++;
-            loadQuestion();
-          }
-        }, 1000);
-      } else {
-        state.fieldOrder.forEach(f => {
-          const el = document.querySelector(`.in-box[data-field="${f}"]`);
-          if (el && parseInt(state.inputs[f], 10) !== ans[f]) el.classList.add('wrong');
-        });
-        setFeedback('💪', 'あれ？もういちど確認してみよう！', 'error');
+    function moveNextField() {
+      const idx = state.fieldOrder.indexOf(state.activeField);
+      if (idx >= 0 && idx < state.fieldOrder.length - 1) {
+        setActiveField(state.fieldOrder[idx + 1]);
       }
+    }
+
+    // 入力中の枠の正解値を取得（最小公倍数のみ正解）
+    function getExpectedValue(field) {
+      const q = currentQ();
+      const L = lcm(q.d1, q.d2);
+      if (state.mode === 'tsubun') {
+        const m1 = L / q.d1;
+        const m2 = L / q.d2;
+        const map = { t_cd: L, t_m1: m1, t_n1: q.n1 * m1, t_m2: m2, t_n2: q.n2 * m2 };
+        return map[field];
+      } else if (state.mode === 'yakubun') {
+        const map = { y_g: q.g, y_d: q.d2, y_n: q.n2 };
+        return map[field];
+      } else {
+        const c = q._calc;
+        const map = {
+          c_i1n: c.effN1, c_i2n: c.effN2,
+          c_cd: c.L, c_t1n: c.t1, c_t2n: c.t2, c_t3n: c.t3,
+          c_rn: c.raw,
+          c_rdn: c.redN, c_rdd: c.redD,
+          c_fw: Math.floor(c.redN / c.redD),
+          c_fn: c.needMixed ? c.redN % c.redD : c.redN,
+          c_fd: c.redD
+        };
+        return map[field];
+      }
+    }
+
+    // 間違えた枠を赤く揺らしてはじく
+    function rejectField(field, msg) {
+      sfx.wrong();
+      setFeedback('💪', msg, 'error');
+      const elIds = field === 't_m1' ? ['tb-m1-top', 'tb-m1-bot'] :
+                    field === 't_m2' ? ['tb-m2-top', 'tb-m2-bot'] :
+                    field === 'y_g' ? ['yb-g-top', 'yb-g-bot'] :
+                    [{ t_cd: 'tb-common-den', t_n1: 'tb-a1-num', t_n2: 'tb-a2-num',
+                       y_d: 'yb-ad', y_n: 'yb-an',
+                       c_i1n: 'c-i1-n', c_i2n: 'c-i2-n',
+                       c_cd: 'c-t1-d', c_t1n: 'c-t1-n', c_t2n: 'c-t2-n', c_t3n: 'c-t3-n', c_rn: 'c-raw-n',
+                       c_rdn: 'c-red-n', c_rdd: 'c-red-d',
+                       c_fw: 'c-fin-w', c_fn: 'c-fin-n', c_fd: 'c-fin-d' }[field]];
+      elIds.forEach(id => {
+        const el = $(id);
+        if (el) el.classList.add('wrong', 'animate-shake');
+      });
+      setTimeout(() => {
+        if (!state.solved && state.activeField === field) {
+          state.inputs[field] = '';
+          elIds.forEach(id => {
+            const el = $(id);
+            if (el) el.classList.remove('wrong', 'animate-shake');
+          });
+          renderInputs();
+        }
+      }, 500);
     }
 
     function handleKey(key) {
-      if (state.solved || !state.activeField) return;
-      if (key === 'CLR') {
-        state.fieldOrder.forEach(f => state.inputs[f] = '');
-        state.activeField = state.fieldOrder[0];
-        document.querySelectorAll('.in-box').forEach(el => el.classList.remove('wrong'));
-        renderInputs();
-        return;
-      }
-      if (key === 'BS') {
-        state.inputs[state.activeField] = (state.inputs[state.activeField] || '').slice(0, -1);
-        document.querySelectorAll('.in-box').forEach(el => el.classList.remove('wrong'));
-        renderInputs();
-        return;
-      }
-      const ans = getAnswerMap();
-      const targetLen = String(ans[state.activeField]).length;
-      if ((state.inputs[state.activeField] || '').length >= Math.max(targetLen, 2)) return;
-      state.inputs[state.activeField] = (state.inputs[state.activeField] || '') + key;
-      document.querySelectorAll('.in-box').forEach(el => el.classList.remove('wrong'));
+      if (state.solved) return;
+      sfx.tap();
+      clearFeedbackStyles();
 
-      if (state.inputs[state.activeField].length >= targetLen) {
-        const idx = state.fieldOrder.indexOf(state.activeField);
-        if (idx < state.fieldOrder.length - 1) {
-          state.activeField = state.fieldOrder[idx + 1];
-        } else {
-          renderInputs();
-          checkAnswer();
-          return;
+      if (key === 'next') {
+        moveNextField();
+        return;
+      }
+
+      const f = state.activeField;
+      let val = state.inputs[f];
+
+      if (key === 'back') {
+        state.inputs[f] = val.slice(0, -1);
+        renderInputs();
+        return;
+      }
+
+      if (val.length < 3) {
+        val = val === '0' ? key : val + key;
+        state.inputs[f] = val;
+        renderInputs();
+        syncBattleProgress();
+
+        const expDigits = getExpectedDigits(f);
+        if (val.length >= expDigits) {
+          const numVal = parseInt(val, 10);
+          const expVal = getExpectedValue(f);
+
+          // その都度チェック：間違えた数値はその場ではじく
+          if (numVal !== expVal) {
+            const q = currentQ();
+            const isDenField = f === 't_cd' || f === 'c_cd';
+            const msg = isDenField
+              ? `「${numVal}」は最小公倍数じゃないよ！ ${q.d1} と ${q.d2} のいちばん小さい公倍数を入れてね。`
+              : `「${numVal}」はちがうよ！もういちど考えてみよう。`;
+            rejectField(f, msg);
+            return;
+          }
+
+          // 正解！通分モードで全枠入力済みなら自動判定へ
+          if (state.autoCheckTimer) clearTimeout(state.autoCheckTimer);
+          const allFilled = state.fieldOrder.every(k => state.inputs[k] !== '');
+          if (allFilled) {
+            state.autoCheckTimer = setTimeout(() => {
+              if (!state.solved) checkAnswer();
+            }, 200);
+            return;
+          }
+
+          // 自動フォーカス移動
+          setTimeout(() => {
+            if (!state.solved && state.activeField === f) {
+              moveNextField();
+            }
+          }, 120);
         }
       }
-      renderInputs();
     }
 
-    function renderHint() {
-      const q = currentQ();
-      const body = $('hint-body');
-      if (state.mode === 'yakubun') {
-        $('hint-modal-title').textContent = '約数（われる数）ヒント';
-        $('hint-modal-desc').innerHTML = '分子と分母の両方でわれるいちばん大きい数が <span class="text-emerald-600 font-black">最大公約数</span> だよ！';
-        const divs = n => { const r = []; for (let i = 1; i <= n; i++) if (n % i === 0) r.push(i); return r; };
-        const makeRow = (num, cls) => {
-          const pills = divs(num).map(v => `<span class="inline-flex items-center justify-center min-w-[32px] h-8 px-1.5 rounded-lg font-black text-sm ${v === q.g ? 'bg-emerald-500 text-white shadow' : 'bg-white border border-slate-200 text-slate-600'}">${v}</span>`).join('');
-          return `<div class="flex items-center gap-2 flex-wrap"><span class="text-xs font-black px-2 py-1 rounded-lg ${cls}">${num}の約数</span>${pills}</div>`;
-        };
-        body.innerHTML = makeRow(q.n1, 'bg-pink-100 text-pink-700') + makeRow(q.d1, 'bg-amber-100 text-amber-700');
+    function setFeedback(icon, text, type = 'neutral') {
+      const bar = $('feedback-bar');
+      bar.className = 'h-11 shrink-0 rounded-2xl border-2 px-4 flex items-center gap-2.5 overflow-hidden ';
+      if (type === 'success') {
+        bar.className += 'bg-emerald-50 border-emerald-300 text-emerald-800';
+      } else if (type === 'good') {
+        bar.className += 'bg-amber-50 border-amber-300 text-amber-900';
+      } else if (type === 'error') {
+        bar.className += 'bg-rose-50 border-rose-300 text-rose-800';
       } else {
-        $('hint-modal-title').textContent = '倍数（〇の段）ヒント';
-        const L = state.mode === 'three' ? lcm(lcm(q.d1, q.d2), q.d3) : lcm(q.d1, q.d2);
-        $('hint-modal-desc').innerHTML = 'いちばん最初にそろう数が <span class="text-emerald-600 font-black">最小公倍数</span> だよ！';
-        const makeRow = (den, cls) => {
-          const pills = [];
-          for (let i = 1; i <= 10; i++) {
-            const v = den * i;
-            pills.push(`<span class="inline-flex items-center justify-center min-w-[32px] h-8 px-1.5 rounded-lg font-black text-sm ${v === L ? 'bg-emerald-500 text-white shadow' : 'bg-white border border-slate-200 text-slate-600'}">${v}</span>`);
-          }
-          return `<div class="flex items-center gap-2 flex-wrap"><span class="text-xs font-black px-2 py-1 rounded-lg ${cls}">${den}の倍数</span>${pills.join('')}</div>`;
-        };
-        let html = makeRow(q.d1, 'bg-pink-100 text-pink-700') + makeRow(q.d2, 'bg-amber-100 text-amber-700');
-        if (state.mode === 'three') html += makeRow(q.d3, 'bg-indigo-100 text-indigo-700');
-        body.innerHTML = html;
+        bar.className += 'bg-slate-50 border-slate-200 text-slate-600';
       }
-      $('modal-hint').classList.remove('hidden');
+      $('fb-icon').textContent = icon;
+      $('fb-text').textContent = text;
     }
 
-    function goHome() {
-      $('screen-game').classList.add('hidden');
-      $('screen-home').classList.remove('hidden');
-      $('course-badge').classList.add('hidden');
-      $('score-badge').classList.add('hidden');
-      $('home-btn').classList.add('hidden');
-      $('modal-stage-clear').classList.add('hidden');
-      $('modal-hint').classList.add('hidden');
+    function checkAnswer() {
+      if (state.solved) return;
+      clearFeedbackStyles();
+      const q = currentQ();
+      const L = lcm(q.d1, q.d2);
+
+      if (state.mode === 'tsubun') {
+        const cd = parseInt(state.inputs.t_cd, 10);
+        const m1 = parseInt(state.inputs.t_m1, 10);
+        const n1 = parseInt(state.inputs.t_n1, 10);
+        const m2 = parseInt(state.inputs.t_m2, 10);
+        const n2 = parseInt(state.inputs.t_n2, 10);
+
+        if ([cd, m1, n1, m2, n2].some(v => isNaN(v))) {
+          sfx.wrong();
+          setFeedback('🤔', 'まだ空らんがあるよ！すべての枠に数字を入れてね。', 'error');
+          return;
+        }
+        if (cd !== L) {
+          $('tb-common-den').classList.add('wrong', 'animate-shake');
+          sfx.wrong();
+          setFeedback('💪', `「${cd}」は最小公倍数じゃないよ！ ${q.d1} と ${q.d2} のいちばん小さい公倍数を入れてね。`, 'error');
+          return;
+        }
+
+        const expM1 = L / q.d1;
+        const expM2 = L / q.d2;
+        const expN1 = q.n1 * expM1;
+        const expN2 = q.n2 * expM2;
+
+        let ok = true;
+        if (m1 !== expM1) { $('tb-m1-top').classList.add('wrong'); $('tb-m1-bot').classList.add('wrong'); ok = false; }
+        if (n1 !== expN1) { $('tb-a1-num').classList.add('wrong', 'animate-shake'); ok = false; }
+        if (m2 !== expM2) { $('tb-m2-top').classList.add('wrong'); $('tb-m2-bot').classList.add('wrong'); ok = false; }
+        if (n2 !== expN2) { $('tb-a2-num').classList.add('wrong', 'animate-shake'); ok = false; }
+
+        if (ok) {
+          document.querySelectorAll('#panel-tsubun .in-box, #panel-tsubun .mult-badge').forEach(el => el.classList.add('correct'));
+          const pts = 10;
+          state.score += pts;
+          $('score-num').textContent = state.score;
+          state.solved = true;
+          sfx.correct();
+          launchConfetti();
+          $('my-red-maru').classList.remove('hidden');
+
+          if (battle.active) {
+            handleBattleSolved();
+          } else {
+            soloState.totalSolved++;
+            $('my-maru-label').textContent = '大正解！';
+            setFeedback('🎉', '大正解！バッチリ計算できたね！（＋10pt）', 'success');
+            setTimeout(() => {
+              if (state.qIdx < 2) {
+                state.qIdx++;
+                loadQuestion();
+              } else {
+                stopSoloTimer();
+                showStageClearAnimation(false);
+              }
+            }, 1000);
+          }
+        } else {
+          sfx.wrong();
+          setFeedback('💪', 'あれ？もういちど確認してみよう！赤い枠をなおしてね。', 'error');
+          // 間違っている最初の枠をクリアしてフォーカス移動
+          const firstWrong =
+            m1 !== expM1 ? 't_m1' :
+            n1 !== expN1 ? 't_n1' :
+            m2 !== expM2 ? 't_m2' : 't_n2';
+          setTimeout(() => {
+            if (!state.solved && state.mode === 'tsubun') {
+              state.inputs[firstWrong] = '';
+              setActiveField(firstWrong);
+              renderInputs();
+            }
+          }, 700);
+        }
+      } else if (state.mode === 'yakubun') {
+        const gVal = parseInt(state.inputs.y_g, 10);
+        const dVal = parseInt(state.inputs.y_d, 10);
+        const nVal = parseInt(state.inputs.y_n, 10);
+        const ok = gVal === q.g && dVal === q.d2 && nVal === q.n2;
+        if (ok) {
+          document.querySelectorAll('#panel-yakubun .in-box, #panel-yakubun .mult-badge').forEach(el => el.classList.add('correct'));
+          state.score += 10;
+          $('score-num').textContent = state.score;
+          state.solved = true;
+          sfx.correct();
+          launchConfetti();
+          $('my-red-maru').classList.remove('hidden');
+          if (battle.active) {
+            handleBattleSolved();
+          } else {
+            soloState.totalSolved++;
+            $('my-maru-label').textContent = '大正解！';
+            setFeedback('🎉', '大正解！かんたんな分数にできたね！（＋10pt）', 'success');
+            setTimeout(() => {
+              if (state.qIdx < 2) {
+                state.qIdx++;
+                loadQuestion();
+              } else {
+                stopSoloTimer();
+                showStageClearAnimation(false);
+              }
+            }, 1000);
+          }
+        } else {
+          sfx.wrong();
+          setFeedback('💪', 'あれ？もういちど確認してみよう！', 'error');
+        }
+      } else {
+        // たし算・ひき算・3つの数・帯分数チェック
+        const c = q._calc;
+        const isThree = state.mode === 'three';
+        const cd = parseInt(state.inputs.c_cd, 10);
+        const t1n = parseInt(state.inputs.c_t1n, 10);
+        const t2n = parseInt(state.inputs.c_t2n, 10);
+        const t3n = isThree ? parseInt(state.inputs.c_t3n, 10) : 0;
+        const rn = parseInt(state.inputs.c_rn, 10);
+
+        if ([cd, t1n, t2n, rn].some(v => isNaN(v)) || (isThree && isNaN(t3n))) {
+          sfx.wrong();
+          setFeedback('🤔', 'まだ空らんがあるよ！すべての枠に数字を入れてね。', 'error');
+          return;
+        }
+
+        const denOk = cd === c.L;
+        if (!denOk) {
+          $('c-t1-d').classList.add('wrong', 'animate-shake');
+          sfx.wrong();
+          setFeedback('💪', `「${cd}」は最小公倍数じゃないよ。ヒントを見てね！`, 'error');
+          return;
+        }
+
+        const expT1 = c.t1;
+        const expT2 = c.t2;
+        const expT3 = c.t3;
+        const expRaw = c.raw;
+
+        let ok = true;
+        if (state.mode === 'mixed') {
+          if (parseInt(state.inputs.c_i1n, 10) !== c.effN1) { $('c-i1-n').classList.add('wrong', 'animate-shake'); ok = false; }
+          if (parseInt(state.inputs.c_i2n, 10) !== c.effN2) { $('c-i2-n').classList.add('wrong', 'animate-shake'); ok = false; }
+        }
+        if (t1n !== expT1) { $('c-t1-n').classList.add('wrong', 'animate-shake'); ok = false; }
+        if (t2n !== expT2) { $('c-t2-n').classList.add('wrong', 'animate-shake'); ok = false; }
+        if (isThree && t3n !== expT3) { $('c-t3-n').classList.add('wrong', 'animate-shake'); ok = false; }
+        if (rn !== expRaw) { $('c-raw-n').classList.add('wrong', 'animate-shake'); ok = false; }
+
+        if (c.needStep3) {
+          if (c.isWhole) {
+            const fw = parseInt(state.inputs.c_fw, 10);
+            if (fw !== c.redN) { $('c-fin-w').classList.add('wrong', 'animate-shake'); ok = false; }
+          } else {
+            if (c.needReduce && c.needMixed) {
+              const rdn = parseInt(state.inputs.c_rdn, 10);
+              const rdd = parseInt(state.inputs.c_rdd, 10);
+              if (rdn !== c.redN) { $('c-red-n').classList.add('wrong', 'animate-shake'); ok = false; }
+              if (rdd !== c.redD) { $('c-red-d').classList.add('wrong', 'animate-shake'); ok = false; }
+            }
+            const fn = parseInt(state.inputs.c_fn, 10);
+            const fd = parseInt(state.inputs.c_fd, 10);
+            if (c.needMixed) {
+              const fw = parseInt(state.inputs.c_fw, 10);
+              const expW = Math.floor(c.redN / c.redD);
+              const expN = c.redN % c.redD;
+              if (fw !== expW) { $('c-fin-w').classList.add('wrong', 'animate-shake'); ok = false; }
+              if (fn !== expN) { $('c-fin-n').classList.add('wrong', 'animate-shake'); ok = false; }
+              if (fd !== c.redD) { $('c-fin-d').classList.add('wrong', 'animate-shake'); ok = false; }
+            } else {
+              if (fn !== c.redN) { $('c-fin-n').classList.add('wrong', 'animate-shake'); ok = false; }
+              if (fd !== c.redD) { $('c-fin-d').classList.add('wrong', 'animate-shake'); ok = false; }
+            }
+          }
+        }
+
+        if (ok) {
+          document.querySelectorAll('#panel-calc .in-box').forEach(el => el.classList.add('correct'));
+          state.score += 10;
+          $('score-num').textContent = state.score;
+          state.solved = true;
+          sfx.correct();
+          launchConfetti();
+          $('my-red-maru').classList.remove('hidden');
+          if (battle.active) {
+            $('check-btn').classList.add('hidden');
+            handleBattleSolved();
+          } else {
+            soloState.totalSolved++;
+            $('my-maru-label').textContent = '大正解！';
+            setFeedback('🎉', '大正解！バッチリ計算できたね！（＋10pt）', 'success');
+            $('check-btn').classList.add('hidden');
+            $('next-q-btn').classList.add('hidden');
+            setTimeout(() => {
+              if (state.qIdx < 2) {
+                state.qIdx++;
+                loadQuestion();
+              } else {
+                stopSoloTimer();
+                showStageClearAnimation(false);
+              }
+            }, 1000);
+          }
+        } else {
+          sfx.wrong();
+          setFeedback('💪', 'あれ？もういちど確認してみよう！赤い枠をなおしてね。', 'error');
+        }
+      }
     }
 
-    function nextStage() {
+    async function showStageClearAnimation(isTimeUp) {
+      const modal = $('modal-stage-clear');
+      const badge = $('sc-badge');
+      const title = $('sc-title');
+      const step1Row = $('sc-step1-row');
+      const step1Desc = $('sc-step1-desc');
+      const step1Val = $('sc-step1-val');
+      const step2Row = $('sc-step2-row');
+      const remSecEl = $('sc-rem-sec');
+      const step2Val = $('sc-step2-val');
+      const totalVal = $('sc-total-val');
+      const nextBtn = $('sc-next-btn');
+
+      modal.classList.remove('hidden');
+      nextBtn.classList.add('hidden');
+      step1Val.textContent = '0';
+      step2Val.textContent = '0';
+      step2Row.classList.add('opacity-40');
+      step2Row.classList.remove('ring-2', 'ring-rose-400', 'bg-rose-50');
+      step1Row.classList.add('ring-2', 'ring-emerald-400', 'bg-emerald-50');
+
+      const startScore = state.score;
+      totalVal.textContent = startScore;
+
+      if (isTimeUp) {
+        badge.textContent = '⏰ タイムアップ！';
+        title.textContent = `ステージ ${soloState.stage} までチャレンジ！`;
+        step1Desc.textContent = `せいかい数 ${soloState.totalSolved} 問（ステージボーナスなし）`;
+      } else {
+        badge.textContent = `🎉 ステージ ${soloState.stage} クリア！`;
+        title.textContent = 'ステージクリア！';
+        step1Desc.textContent = '3問せいかい(30pt) ＋ ステージボーナス(100pt)';
+      }
+
+      const stageBonus = isTimeUp ? 0 : 100;
+      let currentDisplayTotal = startScore;
+
+      if (stageBonus > 0) {
+        const steps = 18;
+        for (let i = 1; i <= steps; i++) {
+          await sleep(30);
+          const added = Math.round((stageBonus / steps) * i);
+          step1Val.textContent = 30 + added;
+          totalVal.textContent = startScore + added;
+        }
+        state.score += stageBonus;
+        currentDisplayTotal = state.score;
+        $('score-num').textContent = state.score;
+      } else {
+        step1Val.textContent = soloState.totalSolved * 10;
+      }
+
+      await sleep(600);
+
+      step1Row.classList.remove('ring-2', 'ring-emerald-400', 'bg-emerald-50');
+      step2Row.classList.remove('opacity-40');
+      step2Row.classList.add('ring-2', 'ring-rose-400', 'bg-rose-50');
+
+      const remSeconds = soloState.timeLeft;
+      remSecEl.textContent = remSeconds;
+
+      if (remSeconds > 0) {
+        const steps = Math.min(25, remSeconds);
+        for (let i = 1; i <= steps; i++) {
+          await sleep(28);
+          const addedSec = Math.round((remSeconds / steps) * i);
+          step2Val.textContent = addedSec;
+          totalVal.textContent = currentDisplayTotal + addedSec;
+        }
+        state.score += remSeconds;
+        $('score-num').textContent = state.score;
+      } else {
+        step2Val.textContent = '0';
+      }
+
+      await sleep(250);
+
+      if (isTimeUp) {
+        nextBtn.textContent = '🏠 はじめにもどる';
+        nextBtn.onclick = () => {
+          sfx.tap();
+          $('modal-stage-clear').classList.add('hidden');
+          $('modal-certificate').classList.add('hidden');
+          stopBattleTimers();
+          showView('view-home');
+        };
+      } else if (soloState.stage === 5) {
+        nextBtn.textContent = '🎀 「合格証」を うけとる！ ▶';
+        nextBtn.onclick = () => showCertificateModal('normal');
+      } else if (soloState.stage === 10) {
+        nextBtn.textContent = '👑 「超合格証」を うけとる！ ▶';
+        nextBtn.onclick = () => showCertificateModal('super');
+      } else {
+        nextBtn.textContent = `つぎの「ステージ ${soloState.stage + 1}」へ！ ▶`;
+        nextBtn.onclick = () => proceedNextStage(soloState.stage + 1);
+      }
+      nextBtn.classList.remove('hidden');
+    }
+
+    function proceedNextStage(nextStageNum) {
+      sfx.tap();
       $('modal-stage-clear').classList.add('hidden');
-      state.stage++;
-      state.qIdx++;
+      $('modal-certificate').classList.add('hidden');
+      soloState.stage = nextStageNum;
+      soloState.timeLeft = nextStageNum >= 6 ? 90 : 180;
+      $('hud-stage').textContent = soloState.stage;
+      $('hud-timer').textContent = soloState.timeLeft;
+      state.questions = buildSessionQuestions(state.mode, state.reduceOpt, state.fracType, 3);
+      state.qIdx = 0;
       loadQuestion();
+      startSoloTimer();
     }
 
-    // イベント登録
+    function getCourseLabel() {
+      const m = { tsubun: '通分', yakubun: '約分', add: '通分のたし算', sub: '通分のひき算', three: '3つの数の計算', mixed: '帯分数の計算' }[state.mode];
+      return `【${m}】`;
+    }
+
+    function showCertificateModal(type) {
+      currentCertType = type;
+      $('modal-stage-clear').classList.add('hidden');
+      $('cert-toast').classList.add('hidden');
+
+      const card = $('cert-card');
+      const ribbon = $('cert-ribbon');
+      const title = $('cert-main-title');
+      const stamp = $('cert-stamp');
+      const now = new Date();
+      $('cert-date-text').textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+      $('cert-course-label').textContent = getCourseLabel();
+      $('cert-score-text').textContent = state.score;
+
+      if (type === 'normal') {
+        card.className = 'w-full max-w-xl rounded-3xl p-5 relative shadow-2xl border-8 transition-all bg-gradient-to-br from-pink-50 via-rose-50 to-pink-100 border-pink-300';
+        ribbon.className = 'inline-flex items-center gap-2 bg-pink-500 text-white text-[11px] font-black px-4 py-1 rounded-full shadow-sm mb-1.5';
+        ribbon.innerHTML = '<span>🎀 通分マスター認定 🎀</span>';
+        title.textContent = '合格証';
+        title.className = 'text-3xl font-black tracking-[0.25em] text-pink-600 mb-3';
+        $('cert-stage-label').textContent = 'ステージ5';
+        $('cert-stage-label').className = 'font-black text-base text-pink-700';
+        stamp.className = 'w-12 h-12 rounded-full border-4 border-rose-500 text-rose-600 font-black text-[10px] flex flex-col items-center justify-center leading-tight transform -rotate-12 bg-white shadow-sm';
+        stamp.innerHTML = '<span>たいへん</span><span>よくでき</span><span>ました💮</span>';
+        $('btn-challenge-super').classList.remove('hidden');
+      } else {
+        card.className = 'w-full max-w-xl rounded-3xl p-5 relative shadow-2xl border-8 transition-all super-cert-bg border-amber-500';
+        ribbon.className = 'inline-flex items-center gap-2 bg-slate-900 text-amber-300 text-[11px] font-black px-4 py-1 rounded-full shadow-md mb-1.5 border border-amber-400';
+        ribbon.innerHTML = '<span>👑 伝説の通分グランドマスター 👑</span>';
+        title.textContent = '超合格証';
+        title.className = 'text-3xl font-black tracking-[0.18em] text-amber-900 mb-3';
+        $('cert-stage-label').textContent = 'ステージ10（完全制覇）';
+        $('cert-stage-label').className = 'font-black text-base text-red-700';
+        stamp.className = 'w-12 h-12 rounded-full border-4 border-amber-700 text-amber-900 font-black text-[10px] flex flex-col items-center justify-center leading-tight transform -rotate-12 bg-amber-100 shadow-md';
+        stamp.innerHTML = '<span>てんさい</span><span>つうぶん</span><span>おうじゃ👑</span>';
+        $('btn-challenge-super').classList.add('hidden');
+      }
+      $('modal-certificate').classList.remove('hidden');
+    }
+
+    function downloadCertificateImage() {
+      sfx.tap();
+      const isSuper = currentCertType === 'super';
+      const displayName = $('cert-name-input').value.trim() || 'なまえなし';
+      const canvas = document.createElement('canvas');
+      canvas.width = 1000; canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 1000, 640);
+      if (isSuper) {
+        grad.addColorStop(0, '#fef9c3'); grad.addColorStop(0.5, '#fde047'); grad.addColorStop(1, '#f59e0b');
+      } else {
+        grad.addColorStop(0, '#fdf2f8'); grad.addColorStop(0.5, '#ffe4e6'); grad.addColorStop(1, '#fce7f3');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.roundRect(12, 12, 976, 616, 36); ctx.fill();
+      ctx.lineWidth = 14; ctx.strokeStyle = isSuper ? '#d97706' : '#f472b6'; ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isSuper ? '#78350f' : '#db2777';
+      ctx.font = '900 54px sans-serif';
+      ctx.fillText(isSuper ? '超合格証' : '合格証', 500, 145);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '900 40px sans-serif';
+      ctx.fillText(`${displayName} さん`, 500, 235);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(`「通分 約分 いい気分」${getCourseLabel()}コースで`, 500, 325);
+      ctx.fillText(`みごと ${isSuper ? 'ステージ10（完全制覇）' : 'ステージ5'} をクリアしました！`, 500, 375);
+
+      ctx.font = '900 32px sans-serif';
+      ctx.fillStyle = '#1e293b';
+      ctx.fillText(`${$('cert-date-text').textContent}　きろく：${state.score} pt`, 500, 485);
+
+      const link = document.createElement('a');
+      link.download = isSuper ? 'tsubun_chou_goukakusho.png' : 'tsubun_goukakusho.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+
+      $('cert-toast').classList.remove('hidden');
+      setTimeout(() => $('cert-toast').classList.add('hidden'), 2200);
+    }
+
+    function showResult() {
+      stopBattleTimers();
+      $('res-solo-box').classList.toggle('hidden', battle.active);
+      $('res-battle-box').classList.toggle('hidden', !battle.active);
+
+      if (battle.active) {
+        const stars = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
+        $('br-my-stars').textContent = stars(battle.myWins);
+        $('br-my-wins').textContent = battle.myWins;
+        $('br-opp-stars').textContent = stars(battle.oppWins);
+        $('br-opp-wins').textContent = battle.oppWins;
+        $('res-title').textContent =
+          battle.myWins > battle.oppWins ? '🏆 あなたの勝ち！おめでとう！' :
+          battle.myWins < battle.oppWins ? '😢 相手の勝ち！つぎはがんばろう！' :
+          '🤝 ひきわけ！';
+      } else {
+        $('res-title').textContent = '5問チャレンジ おわり！';
+        $('res-score').textContent = state.score;
+        $('res-comment').textContent = state.score === 100
+          ? 'パーフェクト！通分きぶん 最高だね！🏆'
+          : state.score >= 80
+            ? 'すばらしい！とてもよくできているよ！'
+            : 'よくがんばったね！もう一回チャレンジしよう！';
+      }
+      showView('view-result');
+      launchConfetti();
+    }
+
+    // ==========================================
+    // 通信対戦ロジック（作成・参加・同期・CPU対戦）
+    // ==========================================
+    function renderOppMiniBoard(oppInputs = {}, isSolved = false) {
+      const wrap = $('opp-mini-board');
+      if (!wrap) return;
+      const q = currentQ();
+      if (!q) return;
+
+      if (state.mode === 'tsubun') {
+        const cd = oppInputs.t_cd || '?';
+        const m1 = oppInputs.t_m1 ? `×${oppInputs.t_m1}` : '×?';
+        const n1 = oppInputs.t_n1 || '?';
+        const m2 = oppInputs.t_m2 ? `×${oppInputs.t_m2}` : '×?';
+        const n2 = oppInputs.t_n2 || '?';
+        wrap.innerHTML = `
+          <div class="w-full bg-[#F2F8FF] border border-[#DCEBFF] rounded-xl py-1 px-2 flex items-center justify-center gap-1.5 text-[10px] font-black text-slate-600">
+            <span class="bg-[#E0E7FF] text-[#4338CA] px-1.5 py-0.5 rounded-full">分母</span>
+            <span class="bg-white border-2 ${oppInputs.t_cd ? 'border-emerald-400 text-emerald-700' : 'border-slate-300 text-slate-400'} rounded-lg px-2 py-0.5 text-xs">${cd}</span>
+          </div>
+          <div class="w-full flex items-center justify-center gap-1.5 mt-1">
+            <div class="bg-white border-2 border-[#FDE2E8] rounded-xl p-1.5 flex items-center gap-1 flex-1 justify-center">
+              <div class="flex flex-col items-center text-pink-500 font-black text-xs leading-tight">
+                <span>${q.n1}</span><span class="w-4 h-0.5 bg-pink-400 my-0.5"></span><span>${q.d1}</span>
+              </div>
+              <span class="text-[9px] font-black text-sky-600 bg-sky-50 border border-sky-200 rounded-full px-1">${m1}</span>
+              <div class="flex flex-col items-center font-black text-xs leading-tight">
+                <span class="px-1 rounded border ${oppInputs.t_n1 ? 'border-emerald-400 text-emerald-700 bg-emerald-50' : 'border-slate-200 text-slate-300'}">${n1}</span>
+                <span class="w-5 h-0.5 bg-slate-500 my-0.5"></span>
+                <span class="text-indigo-600">${cd}</span>
+              </div>
+            </div>
+            <div class="bg-white border-2 border-[#FEF3C7] rounded-xl p-1.5 flex items-center gap-1 flex-1 justify-center">
+              <div class="flex flex-col items-center text-amber-500 font-black text-xs leading-tight">
+                <span>${q.n2}</span><span class="w-4 h-0.5 bg-amber-400 my-0.5"></span><span>${q.d2}</span>
+              </div>
+              <span class="text-[9px] font-black text-sky-600 bg-sky-50 border border-sky-200 rounded-full px-1">${m2}</span>
+              <div class="flex flex-col items-center font-black text-xs leading-tight">
+                <span class="px-1 rounded border ${oppInputs.t_n2 ? 'border-emerald-400 text-emerald-700 bg-emerald-50' : 'border-slate-200 text-slate-300'}">${n2}</span>
+                <span class="w-5 h-0.5 bg-slate-500 my-0.5"></span>
+                <span class="text-indigo-600">${cd}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.mode === 'yakubun') {
+        const gText = oppInputs.y_g ? `÷${oppInputs.y_g}` : '÷?';
+        const an = oppInputs.y_n || '?';
+        const ad = oppInputs.y_d || '?';
+        wrap.innerHTML = `
+          <div class="w-full bg-purple-50 border-2 border-purple-200 rounded-2xl p-2.5 flex items-center justify-center gap-2.5">
+            <div class="flex flex-col items-center text-purple-600 font-black text-sm leading-tight">
+              <span>${q.n1}</span>
+              <span class="w-5 h-0.5 bg-purple-400 my-0.5"></span>
+              <span>${q.d1}</span>
+            </div>
+            <div class="flex flex-col items-center gap-1">
+              <span class="text-[10px] font-black px-1.5 py-0.5 rounded-full border ${oppInputs.y_g ? 'bg-emerald-50 border-emerald-400 text-emerald-700' : 'bg-white border-purple-200 text-purple-400'}">${gText}</span>
+              <span class="text-slate-400 font-black text-xs leading-none">＝</span>
+            </div>
+            <div class="flex flex-col items-center font-black text-sm leading-tight">
+              <span class="px-1.5 py-0.5 rounded border ${oppInputs.y_n ? 'border-emerald-400 text-emerald-700 bg-emerald-50' : 'border-slate-200 text-slate-300 bg-white'}">${an}</span>
+              <span class="w-6 h-0.5 bg-slate-500 my-0.5"></span>
+              <span class="px-1.5 py-0.5 rounded border ${oppInputs.y_d ? 'border-emerald-400 text-emerald-700 bg-emerald-50' : 'border-slate-200 text-slate-300 bg-white'}">${ad}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const c = q._calc || {};
+        const isThree = state.mode === 'three';
+        const isMixed = state.mode === 'mixed';
+        const op1 = (isThree || isMixed) ? (q.op1 === '+' ? '＋' : '－') : (state.mode === 'add' ? '＋' : '－');
+        const op2 = q.op2 === '+' ? '＋' : '－';
+        const cd = oppInputs.c_cd || '?';
+        const t1n = oppInputs.c_t1n || '?';
+        const t2n = oppInputs.c_t2n || '?';
+        const t3n = oppInputs.c_t3n || '?';
+        const rn = oppInputs.c_rn || '?';
+        const pillCls = (val) => val ? 'border-emerald-400 text-emerald-700 bg-emerald-50' : 'border-slate-200 text-slate-300 bg-white';
+
+        let extraHtml = '';
+        if (c.needReduce && c.needMixed) {
+          const rdn = oppInputs.c_rdn || '?';
+          const rdd = oppInputs.c_rdd || '?';
+          extraHtml += `
+            <span class="text-slate-400 font-black">＝</span>
+            <div class="flex flex-col items-center leading-tight">
+              <span class="px-1 rounded border ${pillCls(oppInputs.c_rdn)}">${rdn}</span>
+              <span class="w-5 h-0.5 bg-slate-500 my-0.5"></span>
+              <span class="px-1 rounded border ${pillCls(oppInputs.c_rdd)}">${rdd}</span>
+            </div>
+          `;
+        }
+        if (c.needStep3) {
+          const fw = oppInputs.c_fw || '?';
+          const fn = oppInputs.c_fn || '?';
+          const fd = oppInputs.c_fd || '?';
+          if (c.isWhole) {
+            extraHtml += `
+              <span class="text-slate-400 font-black">＝</span>
+              <span class="px-1.5 py-0.5 rounded border text-xs font-black ${pillCls(oppInputs.c_fw)}">${fw}</span>
+            `;
+          } else {
+            extraHtml += `
+              <span class="text-slate-400 font-black">＝</span>
+              ${c.needMixed ? `<span class="px-1.5 py-0.5 rounded border text-xs font-black ${pillCls(oppInputs.c_fw)}">${fw}</span>` : ''}
+              <div class="flex flex-col items-center leading-tight">
+                <span class="px-1 rounded border ${pillCls(oppInputs.c_fn)}">${fn}</span>
+                <span class="w-5 h-0.5 bg-slate-500 my-0.5"></span>
+                <span class="px-1 rounded border ${pillCls(oppInputs.c_fd)}">${fd}</span>
+              </div>
+            `;
+          }
+        }
+        wrap.innerHTML = `
+          <div class="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl p-2 flex items-center justify-center gap-1 flex-wrap text-xs font-black">
+            <div class="flex items-center gap-0.5 text-pink-500">
+              ${isMixed && q.w1 > 0 ? `<span>${q.w1}</span>` : ''}
+              <div class="flex flex-col items-center leading-tight"><span>${q.n1}</span><span class="w-3.5 h-0.5 bg-pink-400 my-0.5"></span><span>${q.d1}</span></div>
+            </div>
+            <span class="text-slate-500">${op1}</span>
+            <div class="flex items-center gap-0.5 text-amber-500">
+              ${isMixed && q.w2 > 0 ? `<span>${q.w2}</span>` : ''}
+              <div class="flex flex-col items-center leading-tight"><span>${q.n2}</span><span class="w-3.5 h-0.5 bg-amber-400 my-0.5"></span><span>${q.d2}</span></div>
+            </div>
+            ${isThree ? `<span class="text-slate-500">${op2}</span><div class="flex flex-col items-center text-teal-500 leading-tight"><span>${q.n3}</span><span class="w-3.5 h-0.5 bg-teal-400 my-0.5"></span><span>${q.d3}</span></div>` : ''}
+            <span class="text-slate-400">＝</span>
+            <div class="flex flex-col items-center leading-tight">
+              <span class="px-1 rounded border ${pillCls(oppInputs.c_t1n)}">${t1n}</span>
+              <span class="w-5 h-0.5 bg-slate-500 my-0.5"></span>
+              <span class="px-1 rounded border ${pillCls(oppInputs.c_cd)}">${cd}</span>
+            </div>
+            <span class="text-slate-500">${op1}</span>
+            <div class="flex flex-col items-center leading-tight">
+              <span class="px-1 rounded border ${pillCls(oppInputs.c_t2n)}">${t2n}</span>
+              <span class="w-5 h-0.5 bg-slate-500 my-0.5"></span>
+              <span class="text-indigo-600">${cd}</span>
+            </div>
+            ${isThree ? `<span class="text-slate-500">${op2}</span><div class="flex flex-col items-center leading-tight"><span class="px-1 rounded border ${pillCls(oppInputs.c_t3n)}">${t3n}</span><span class="w-5 h-0.5 bg-slate-500 my-0.5"></span><span class="text-indigo-600">${cd}</span></div>` : ''}
+            <span class="text-slate-400">＝</span>
+            <div class="flex flex-col items-center leading-tight">
+              <span class="px-1 rounded border ${pillCls(oppInputs.c_rn)}">${rn}</span>
+              <span class="w-5 h-0.5 bg-slate-500 my-0.5"></span>
+              <span class="text-indigo-600">${cd}</span>
+            </div>
+            ${extraHtml}
+          </div>
+        `;
+      }
+      if (isSolved) {
+        $('opp-red-maru').classList.remove('hidden');
+        $('opp-progress').textContent = 'せいかい！';
+      }
+    }
+
+    function syncBattleProgress() {
+      if (!battle.active || battle.role === 'cpu' || !battle.roomId) return;
+      const done = state.fieldOrder.filter(k => state.inputs[k] !== '').length;
+      const total = state.fieldOrder.length;
+      const patch = battle.role === 'host'
+        ? { hostProg: `${done} / ${total}`, hostInputs: { ...state.inputs } }
+        : { guestProg: `${done} / ${total}`, guestInputs: { ...state.inputs } };
+      window.NetBridge.updateRoom(battle.roomId, patch);
+    }
+
+    function handleBattleSolved() {
+      battle.mySolved = true;
+      if (!battle.roundWinner) {
+        battle.roundWinner = 'me';
+        battle.myWins++;
+        $('my-maru-label').textContent = '1ばんで せいかい！★';
+        setFeedback('🏆', '1ばんで せいかい！★ゲット！', 'success');
+      } else {
+        $('my-maru-label').textContent = 'せいかい！';
+        setFeedback('🎉', 'せいかい！', 'success');
+      }
+      updateBattleHud();
+      if (battle.cpuTimer) { clearInterval(battle.cpuTimer); battle.cpuTimer = null; }
+      if (!battle.advancing) {
+        battle.advancing = true;
+        setTimeout(() => {
+          if (state.qIdx < 4) {
+            state.qIdx++;
+            loadQuestion();
+          } else {
+            showResult();
+          }
+        }, 1200);
+      }
+    }
+
+    function startCpuOpponent() {
+      if (battle.cpuTimer) clearInterval(battle.cpuTimer);
+      const q = currentQ();
+      if (!q) return;
+      const cpuInputs = {};
+      const steps = [...state.fieldOrder];
+      let stepIdx = 0;
+      $('opp-step-badge').textContent = `0 / ${steps.length}`;
+      $('opp-progress').textContent = '考えています...';
+
+      battle.cpuTimer = setInterval(() => {
+        if (!battle.active || battle.mySolved || battle.oppSolved) {
+          clearInterval(battle.cpuTimer);
+          battle.cpuTimer = null;
+          return;
+        }
+        if (stepIdx < steps.length) {
+          const field = steps[stepIdx];
+          cpuInputs[field] = String(getExpectedValue(field));
+          stepIdx++;
+          $('opp-step-badge').textContent = `${stepIdx} / ${steps.length}`;
+          $('opp-progress').textContent = `${FIELD_LABELS[field] || '入力中'}...`;
+          renderOppMiniBoard(cpuInputs, false);
+        }
+        if (stepIdx >= steps.length) {
+          clearInterval(battle.cpuTimer);
+          battle.cpuTimer = null;
+          battle.oppSolved = true;
+          renderOppMiniBoard(cpuInputs, true);
+          if (!battle.roundWinner) {
+            battle.roundWinner = 'opp';
+            battle.oppWins++;
+            updateBattleHud();
+          }
+        }
+      }, 1500);
+    }
+
+    function subscribeBattleRoom(roomId) {
+      if (battle.unsub) battle.unsub();
+      battle.unsub = window.NetBridge.watchRoom(roomId, snap => {
+        if (!snap || !snap.exists || !snap.exists()) return;
+        const d = snap.data();
+        const isHost = battle.role === 'host';
+        if (d.status === 'playing' && !$('view-lobby').classList.contains('hidden')) {
+          const qs = d.problemsJson ? JSON.parse(d.problemsJson) : null;
+          startSession(true, qs);
+        }
+        if (d.status === 'finished') {
+          battle.myWins = isHost ? (d.hostWins || 0) : (d.guestWins || 0);
+          battle.oppWins = isHost ? (d.guestWins || 0) : (d.hostWins || 0);
+          showResult();
+        }
+      });
+    }
+
+    // ==========================================
+    // イベントリスナー
+    // ==========================================
     document.querySelectorAll('.mode-card').forEach(btn => {
       btn.addEventListener('click', () => {
+        sfx.tap();
         state.mode = btn.dataset.mode;
-        document.querySelectorAll('.mode-card').forEach(b => {
-          const active = b.dataset.mode === state.mode;
-          b.className = 'mode-card btn-pop rounded-2xl h-[76px] px-3 border-2 flex items-center justify-center gap-2 text-left ' +
-            (active ? 'bg-sky-50 border-sky-500' : 'bg-white hover:bg-slate-50 border-slate-200');
-        });
-        updateHomeNote();
+        updateHomeCourseUI();
       });
     });
 
-    $('start-btn').addEventListener('click', () => {
-      state.stage = 1;
-      state.qIdx = 0;
-      state.score = 0;
-      state.questions = buildQuestions(state.mode);
-      $('score-num').textContent = '0';
-      $('course-badge').textContent = `【${MODE_NAMES[state.mode]}】`;
-      $('screen-home').classList.add('hidden');
-      $('screen-game').classList.remove('hidden');
-      $('course-badge').classList.remove('hidden');
-      $('score-badge').classList.remove('hidden');
-      $('home-btn').classList.remove('hidden');
-      loadQuestion();
+    $('home-solo-btn').addEventListener('click', () => {
+      sfx.tap();
+      startSession(false);
     });
 
-    $('home-btn').addEventListener('click', goHome);
-    $('header-home-btn').addEventListener('click', goHome);
-    $('hint-btn').addEventListener('click', renderHint);
-    $('hint-close-btn').addEventListener('click', () => $('modal-hint').classList.add('hidden'));
-    $('sc-next-btn').addEventListener('click', nextStage);
+    document.querySelectorAll('.opt-reduce').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.tap();
+        state.reduceOpt = btn.dataset.reduce;
+        updateSubOptionStyles();
+      });
+    });
 
-    document.querySelectorAll('.in-box').forEach(el => {
+    document.querySelectorAll('.opt-ftype').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.tap();
+        state.fracType = btn.dataset.ftype;
+        updateSubOptionStyles();
+      });
+    });
+
+    $('home-battle-btn').addEventListener('click', () => { sfx.tap(); openLobby(); });
+    $('lobby-back-btn').addEventListener('click', () => { sfx.tap(); stopBattleTimers(); showView('view-home'); });
+    $('home-btn').addEventListener('click', () => { sfx.tap(); stopBattleTimers(); battle.active = false; showView('view-home'); });
+    $('res-home-btn').addEventListener('click', () => { sfx.tap(); stopBattleTimers(); battle.active = false; showView('view-home'); });
+    $('res-retry-btn').addEventListener('click', () => {
+      sfx.tap();
+      if (battle.active) openLobby();
+      else startSession(false);
+    });
+
+    document.querySelectorAll('.lobby-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.tap();
+        state.mode = btn.dataset.lmode;
+        updateLobbyModeUI();
+      });
+    });
+
+    $('create-room-btn').addEventListener('click', async () => {
+      sfx.tap();
+      const roomId = String(Math.floor(1000 + Math.random() * 9000));
+      const qs = buildSessionQuestions(state.mode, state.reduceOpt, state.fracType);
+      battle.roomId = roomId; battle.role = 'host'; battle.myWins = 0; battle.oppWins = 0;
+      $('lobby-choice-area').classList.add('hidden');
+      $('lobby-waiting-area').classList.remove('hidden');
+      $('created-room-code').textContent = roomId;
+      $('lobby-message').classList.add('hidden');
+      await window.NetBridge.setRoom(roomId, {
+        roomId, status: 'waiting', mode: state.mode,
+        problemsJson: JSON.stringify(qs),
+        currentRound: 0, hostWins: 0, guestWins: 0,
+        roundWinner: null, roundWinnerForRound: -1,
+        hostSolvedRound: -1, guestSolvedRound: -1,
+        hostProg: '0 / 5', guestProg: '0 / 5'
+      });
+      subscribeBattleRoom(roomId);
+    });
+
+    $('join-room-btn').addEventListener('click', async () => {
+      sfx.tap();
+      const code = $('join-room-input').value.trim();
+      if (!/^\d{4}$/.test(code)) {
+        $('lobby-message').textContent = '4けたの数字を入力してね！';
+        $('lobby-message').classList.remove('hidden');
+        return;
+      }
+      const snap = await window.NetBridge.getRoom(code);
+      if (!snap.exists()) {
+        $('lobby-message').textContent = `合言葉「${code}」の部屋が見つかりませんでした。`;
+        $('lobby-message').classList.remove('hidden');
+        return;
+      }
+      const d = snap.data();
+      state.mode = d.mode || state.mode;
+      battle.roomId = code; battle.role = 'guest'; battle.myWins = 0; battle.oppWins = 0;
+      subscribeBattleRoom(code);
+      await window.NetBridge.updateRoom(code, { status: 'playing', guestId: window.NetBridge.userId }, 'guest');
+    });
+
+    $('cpu-battle-btn').addEventListener('click', () => {
+      sfx.tap();
+      battle.roomId = 'CPU'; battle.role = 'cpu'; battle.myWins = 0; battle.oppWins = 0;
+      startSession(true);
+    });
+
+    document.querySelectorAll('[data-field]').forEach(el => {
       el.addEventListener('click', () => {
-        if (state.solved) return;
-        state.activeField = el.dataset.field;
-        renderInputs();
+        sfx.tap();
+        setActiveField(el.dataset.field);
       });
     });
 
-    document.querySelectorAll('.keypad-btn').forEach(btn => {
+    document.querySelectorAll('.num-key').forEach(btn => {
       btn.addEventListener('click', () => handleKey(btn.dataset.key));
     });
 
-    document.addEventListener('keydown', e => {
+    $('check-btn').addEventListener('click', checkAnswer);
+    $('next-q-btn').addEventListener('click', () => {
+      sfx.tap();
+      if (state.qIdx < 2) {
+        state.qIdx++;
+        loadQuestion();
+      } else {
+        stopSoloTimer();
+        showStageClearAnimation(false);
+      }
+    });
+
+    $('btn-download-cert').addEventListener('click', downloadCertificateImage);
+    $('btn-challenge-super').addEventListener('click', () => proceedNextStage(6));
+    $('btn-cert-home').addEventListener('click', () => { stopBattleTimers(); showView('view-home'); });
+    $('hint-btn').addEventListener('click', () => { sfx.tap(); $('hint-modal').classList.remove('hidden'); });
+    $('close-hint-btn').addEventListener('click', () => { sfx.tap(); $('hint-modal').classList.add('hidden'); });
+
+    $('sound-toggle').addEventListener('click', () => {
+      soundOn = !soundOn;
+      $('sound-icon').textContent = soundOn ? '🔊' : '🔇';
+      $('sound-label').textContent = soundOn ? '音あり' : '消音中';
+      if (soundOn) sfx.tap();
+    });
+
+    // PCキーボード対応
+    window.addEventListener('keydown', e => {
+      if ($('view-game').classList.contains('hidden')) return;
+
+      // ステージクリアモーダル表示中は、Enter / Space で「つぎのステージへ」ボタンを実行
       if (!$('modal-stage-clear').classList.contains('hidden')) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          nextStage();
+          const nextBtn = $('sc-next-btn');
+          if (nextBtn && !nextBtn.classList.contains('hidden')) {
+            nextBtn.click();
+          }
         }
         return;
       }
-      if ($('screen-game').classList.contains('hidden')) return;
-      if (/^[0-9]$/.test(e.key)) handleKey(e.key);
-      else if (e.key === 'Backspace') handleKey('BS');
-      else if (e.key === 'Escape') handleKey('CLR');
+
+      if (e.key >= '0' && e.key <= '9') {
+        handleKey(e.key);
+      } else if (e.key === 'Backspace') {
+        handleKey('back');
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        moveNextField();
+      } else if (e.key === 'Enter') {
+        if (state.solved) {
+          return;
+        }
+        checkAnswer();
+      }
     });
 
-    document.addEventListener('contextmenu', e => e.preventDefault());
-    document.addEventListener('selectstart', e => {
-      if (e.target.tagName !== 'INPUT') e.preventDefault();
+    // 長押し・右クリックのコンテキストメニューを抑止（名前入力欄と部屋コード入力欄は除く）
+    document.addEventListener('contextmenu', e => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      e.preventDefault();
     });
+
+    // ダブルタップによるテキスト選択・ズームを抑止
+    document.addEventListener('selectstart', e => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      e.preventDefault();
+    });
+
+    // 初期表示
+    updateHomeCourseUI();
+    showView('view-home');
   </script>
 </body>
 </html>
