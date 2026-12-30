@@ -3,10 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>通分 約分 いい気分</title>
-    <meta property="og:title" content="通分 約分 いい気分">
-    <meta property="og:description" content="【５年算数】通分と約分の計算練習アプリです。">
-    <meta property="og:type" content="website"
+  <title>通分 約分 いい気分 - 小学5年生 算数アプリ</title>
   <!-- ファビコン（タイトル左の½マーク） -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FCD34D'/%3E%3Cstop offset='100%25' stop-color='%23FB923C'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='16' fill='url(%23g)' stroke='%23FFFFFF' stroke-width='4'/%3E%3Ctext x='32' y='44' font-family='sans-serif' font-size='36' font-weight='900' fill='%23FFFFFF' text-anchor='middle'%3E%C2%BD%3C/text%3E%3C/svg%3E">
   <!-- Tailwind CSS -->
@@ -2694,32 +2691,40 @@
       if (!battle.roundWinner) {
         battle.roundWinner = 'me';
         battle.myWins++;
-        $('my-maru-label').textContent = '1ばんで せいかい！★';
-        setFeedback('🏆', '1ばんで せいかい！★ゲット！', 'success');
+        $('my-maru-label').textContent = '相手がこまっていたら教えてあげよう！';
+        setFeedback('🏆', '1ばんで せいかい！★ゲット！相手を待っているよ。', 'success');
       } else {
-        $('my-maru-label').textContent = 'せいかい！';
-        setFeedback('🎉', 'せいかい！', 'success');
+        $('my-maru-label').textContent = 'ふたりともせいかい！つぎの問題へ';
+        setFeedback('🎉', 'ふたりともせいかい！つぎの問題へすすみます！', 'success');
       }
       updateBattleHud();
       if (battle.role !== 'cpu' && battle.roomId) {
         const patch = isHost
           ? { hostSolvedRound: state.qIdx, hostWins: battle.myWins, hostProg: `${state.fieldOrder.length} / ${state.fieldOrder.length}`, hostInputs: { ...state.inputs } }
           : { guestSolvedRound: state.qIdx, guestWins: battle.myWins, guestProg: `${state.fieldOrder.length} / ${state.fieldOrder.length}`, guestInputs: { ...state.inputs } };
-        if (state.qIdx >= 4) patch.status = 'finished';
+        if (state.qIdx >= 4 && battle.oppSolved) patch.status = 'finished';
         window.NetBridge.updateRoom(battle.roomId, patch);
       }
-      if (battle.cpuTimer) { clearInterval(battle.cpuTimer); battle.cpuTimer = null; }
-      if (!battle.advancing) {
-        battle.advancing = true;
-        setTimeout(() => {
-          if (state.qIdx < 4) {
-            state.qIdx++;
-            loadQuestion();
-          } else {
-            showResult();
-          }
-        }, 1200);
+      if (battle.oppSolved) {
+        advanceBattleAfterBothSolved();
       }
+    }
+
+    function advanceBattleAfterBothSolved() {
+      if (battle.advancing) return;
+      battle.advancing = true;
+      if (battle.cpuTimer) { clearInterval(battle.cpuTimer); battle.cpuTimer = null; }
+      $('my-maru-label').textContent = 'ふたりともせいかい！つぎの問題へ';
+      $('opp-progress').textContent = '✨ つぎの問題へすすみます！';
+      setFeedback('🎉', 'ふたりともせいかい！つぎの問題へすすみます！', 'success');
+      setTimeout(() => {
+        if (state.qIdx < 4) {
+          state.qIdx++;
+          loadQuestion();
+        } else {
+          showResult();
+        }
+      }, 1500);
     }
 
     function startCpuOpponent() {
@@ -2733,7 +2738,7 @@
       $('opp-progress').textContent = '考えています...';
 
       battle.cpuTimer = setInterval(() => {
-        if (!battle.active || battle.mySolved || battle.oppSolved) {
+        if (!battle.active || battle.oppSolved) {
           clearInterval(battle.cpuTimer);
           battle.cpuTimer = null;
           return;
@@ -2755,6 +2760,9 @@
             battle.roundWinner = 'opp';
             battle.oppWins++;
             updateBattleHud();
+          }
+          if (battle.mySolved) {
+            advanceBattleAfterBothSolved();
           }
         }
       }, 1500);
@@ -2783,6 +2791,9 @@
               battle.roundWinner = 'opp';
               battle.oppWins = isHost ? (d.guestWins || battle.oppWins + 1) : (d.hostWins || battle.oppWins + 1);
               updateBattleHud();
+            }
+            if (battle.mySolved) {
+              advanceBattleAfterBothSolved();
             }
           }
         }
